@@ -34,6 +34,7 @@ export default function NavBotWidget() {
   const router = useRouter();
   const pathname = usePathname();
   const user = useAuthStore((state) => state.user);
+  const initialized = useAuthStore((state) => state.initialized);
 
   const [isOpen, setIsOpen] = useState(false);
   const [input, setInput] = useState("");
@@ -87,7 +88,10 @@ export default function NavBotWidget() {
     return () => clearInterval(timer);
   }, [activeModule, sessionExpiresAt, lastActivityAt]);
 
-  if (!user || pathname === "/login") {
+  const hasToken =
+    typeof window !== "undefined" && Boolean(localStorage.getItem("token"));
+
+  if (!initialized || !user || !hasToken || pathname === "/login") {
     return null;
   }
 
