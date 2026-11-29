@@ -243,6 +243,5 @@ export function drawChecklistTable(
     },
   });
 
-  // @ts-expect-error - autoTable adds lastAutoTable to doc
-  return doc.lastAutoTable.finalY + 4.5;
+  return (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 4.5;
 }

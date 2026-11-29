@@ -1,4 +1,4 @@
-﻿import JSZip from "jszip";
+import JSZip from "jszip";
 import type { PemantauanDetailDto } from "@/services/smki/pemantauanKonfigurasiService.types";
 import { periodeLabel, formatTanggal, hasilLabel } from "../constants";
 import {
@@ -64,10 +64,8 @@ function nextRId(rels: string): string {
 
 /* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• DOCX (template-driven) â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */
 export async function unduhDocx(p: PemantauanDetailDto): Promise<void> {
-  // @ts-expect-error dynamic optional package
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const PizZip = (await import("pizzip")).default as any;
-  // @ts-expect-error dynamic optional package
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const Docxtemplater = (await import("docxtemplater")).default as any;
 
