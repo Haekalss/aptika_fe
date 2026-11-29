@@ -40,7 +40,18 @@ export default function Lightbox({
     };
     window.addEventListener("keydown", onKey);
     document.body.style.overflow = "hidden";
-    return () => {
+    const handleDownload = async () => {
+    setBusy(true);
+    try {
+      await (current.onDownload ? current.onDownload() : downloadBuktiFile(current.src, current.nama));
+    } catch {
+      if (!current.onDownload) window.open(current.src, "_blank", "noopener");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return () => {
       window.removeEventListener("keydown", onKey);
       document.body.style.overflow = "";
     };
@@ -49,6 +60,17 @@ export default function Lightbox({
   const [busy, setBusy] = useState(false);
 
   if (!current) return null;
+
+  const handleDownload = async () => {
+    setBusy(true);
+    try {
+      await (current.onDownload ? current.onDownload() : downloadBuktiFile(current.src, current.nama));
+    } catch {
+      if (!current.onDownload) window.open(current.src, "_blank", "noopener");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
@@ -67,20 +89,7 @@ export default function Lightbox({
             <button
               type="button"
               disabled={busy}
-              onClick={async () => {
-                setBusy(true);
-                try {
-                  if (current.onDownload) {
-                    await current.onDownload();
-                  } else {
-                    await downloadBuktiFile(current.src, current.nama);
-                  }
-                } catch {
-                  if (!current.onDownload) window.open(current.src, "_blank", "noopener");
-                } finally {
-                  setBusy(false);
-                }
-              }}
+              onClick={handleDownload}
               className="p-2 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-60 transition-colors"
               title="Unduh gambar"
             >

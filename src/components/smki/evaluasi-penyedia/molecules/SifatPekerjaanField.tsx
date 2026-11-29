@@ -32,15 +32,12 @@ export default function SifatPekerjaanField({
               value={option.value}
               checked={form.sifat_pekerjaan === option.value}
               disabled={disabled}
-              onChange={() => {
-                const changes: Partial<Fr021FormState> = {
+              onChange={() =>
+                onChange({
                   sifat_pekerjaan: option.value,
-                };
-                if (option.value !== "lainnya") {
-                  changes.sifat_pekerjaan_lainnya = "";
-                }
-                onChange(changes);
-              }}
+                  ...(option.value !== "lainnya" ? { sifat_pekerjaan_lainnya: "" } : {}),
+                })
+              }
               className="accent-emerald-600"
             />
             {option.label}

@@ -16,13 +16,9 @@ import { isPenilaianComplete } from "../form";
 import { FR021_STEPS, FR021_STEP_INDEX } from "../constants";
 import type { Fr021Step } from "../constants";
 import EvaluasiStepper from "../molecules/EvaluasiStepper";
-import IdentifikasiSection from "../organisms/IdentifikasiSection";
-import IdentitasDokumenSection from "../organisms/IdentitasDokumenSection";
-import PenilaianSection from "../organisms/PenilaianSection";
 import RevisiBanner from "../organisms/RevisiBanner";
 import RiwayatPanel from "../organisms/RiwayatPanel";
-import HasilSection from "../organisms/HasilSection";
-import PengajuanSection from "../organisms/PengajuanSection";
+import WizardStepContent from "../organisms/WizardStepContent";
 
 export default function EvaluasiPenyediaWizardTemplate() {
   const router = useRouter();
@@ -227,10 +223,7 @@ export default function EvaluasiPenyediaWizardTemplate() {
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => {
-                  if (dirty) setShowLeaveConfirm(true);
-                  else router.push("/smki/evaluasi-penyedia");
-                }}
+                onClick={() => (dirty ? setShowLeaveConfirm(true) : router.push("/smki/evaluasi-penyedia"))}
               >
                 Batal
               </Button>
@@ -244,122 +237,26 @@ export default function EvaluasiPenyediaWizardTemplate() {
           />
         </div>
 
-        {masterQuery.isLoading && (
-          <p className="py-6 text-center text-sm text-slate-500">
-            Memuat data master...
-          </p>
-        )}
-
-        {masterQuery.data && step === "identifikasi" && (
-          <div className="space-y-4">
-            <IdentitasDokumenSection
-              form={form}
-              master={masterQuery.data}
-              errors={errors}
-              onChange={onChange}
-              disabled={isLocked || isRevisi || !canUpdate}
-            />
-
-            <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
-              <h2 className="font-bold text-slate-800 dark:text-slate-100">
-                Identifikasi Evaluasi
-              </h2>
-              {isRevisi && (
-                <div className="rounded-xl bg-amber-50 p-3 text-xs text-amber-800">
-                  Mode revisi: identifikasi terkunci, hanya penilaian yang dapat diubah.
-                </div>
-              )}
-              <IdentifikasiSection
-                form={form}
-                master={masterQuery.data}
-                errors={errors}
-                onChange={onChange}
-                disabled={isLocked || isRevisi || !canUpdate}
-              />
-            </section>
-
-            {!isLocked && !isRevisi && canUpdate && (
-              <div className="flex justify-end gap-2 pt-2">
-                <Button
-                  type="button"
-                  onClick={handleSaveIdentifikasi}
-                  disabled={busy}
-                >
-                  {busy ? "Menyimpan..." : "Simpan & Lanjutkan"}
-                </Button>
-              </div>
-            )}
-          </div>
-        )}
-
-        {step === "penilaian" && masterQuery.data && (
-          <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
-            <h2 className="font-bold text-slate-800 dark:text-slate-100">
-              Penilaian Kriteria
-            </h2>
-            {isRevisi && (
-              <div className="rounded-xl bg-amber-50 p-3 text-xs text-amber-800">
-                Mode revisi: identifikasi terkunci, hanya penilaian yang dapat diubah.
-              </div>
-            )}
-            <PenilaianSection
-              form={form}
-              master={masterQuery.data}
-              errors={errors}
-              onChange={onChange}
-              disabled={isLocked || !canUpdate}
-              onHitung={handleHitung}
-              hitungBusy={
-                mutations.savePenilaian.isPending || mutations.hitung.isPending
-              }
-            />
-          </section>
-        )}
-        {step === "penilaian" && !masterQuery.data && (
-          <p className="py-6 text-center text-sm text-slate-500">
-            Memuat data master...
-          </p>
-        )}
-        {step === "hasil" && masterQuery.data && (
-          <div className="space-y-4">
-            <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
-              <h2 className="font-bold text-slate-800 dark:text-slate-100">
-                Hasil Evaluasi
-              </h2>
-              <HasilSection
-                record={detailQuery.data ?? null}
-                master={masterQuery.data}
-              />
-            </section>
-            <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
-              <h2 className="font-bold text-slate-800 dark:text-slate-100">
-                Pengajuan
-              </h2>
-              <PengajuanSection
-                record={detailQuery.data ?? null}
-                form={form}
-                onChange={onChange}
-                onAjukan={handleAjukan}
-                ajukanBusy={mutations.ajukan.isPending}
-                disabled={isLocked}
-                onKembali={() => goTo("penilaian")}
-                mode={pengajuanMode}
-              />
-            </section>
-          </div>
-        )}
-        {step === "hasil" && !masterQuery.data && (
-          <p className="py-6 text-center text-sm text-slate-500">
-            Memuat data master...
-          </p>
-        )}
-        {step === "tinjauan" && (
-          <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
-            <p className="text-sm text-slate-500">
-              Step 4 (Tinjauan Atasan) ditangani pada halaman tinjauan Atasan.
-            </p>
-          </section>
-        )}
+        <WizardStepContent
+          step={step}
+          master={masterQuery.data}
+          masterLoading={masterQuery.isLoading}
+          detail={detailQuery.data}
+          form={form}
+          errors={errors}
+          isLocked={isLocked}
+          isRevisi={isRevisi}
+          canUpdate={canUpdate}
+          busy={busy}
+          hitungBusy={mutations.savePenilaian.isPending || mutations.hitung.isPending}
+          ajukanBusy={mutations.ajukan.isPending}
+          pengajuanMode={pengajuanMode}
+          onChange={onChange}
+          onSaveIdentifikasi={handleSaveIdentifikasi}
+          onHitung={handleHitung}
+          onAjukan={handleAjukan}
+          onGoToPenilaian={() => goTo("penilaian")}
+        />
 
         {identity.id && <RiwayatPanel id={identity.id} />}
       </div>

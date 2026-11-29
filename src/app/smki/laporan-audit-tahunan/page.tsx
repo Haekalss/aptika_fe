@@ -1,31 +1,26 @@
 "use client";
 
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   Search,
   Plus,
-  Eye,
-  Pencil,
-  Trash2,
-  FileDown,
   FileText,
   CheckCircle2,
-  Loader2
 } from "lucide-react";
 import ServiceRouteGuard from "@/components/auth/ServiceRouteGuard";
 import { HeaderBanner } from "@/components/smki/laporan-audit-tahunan/organisms/HeaderBanner";
 import { StatCard } from "@/components/smki/laporan-audit-tahunan/molecules/StatCard";
-import { StatusBadge } from "@/components/smki/laporan-audit-tahunan/atoms/StatusBadge";
 import { DetailModal } from "@/components/smki/laporan-audit-tahunan/organisms/DetailModal";
+import { LaporanTahunanTable } from "@/components/smki/laporan-audit-tahunan/organisms/LaporanTahunanTable";
 import { useAuthStore } from "@/store/useAuthStore";
 import {
   getLaporanAuditTahunanList,
   getLaporanAuditTahunanById,
   deleteLaporanAuditTahunan,
   exportLaporanAuditTahunanDocx,
-  LaporanAuditTahunanData
+  LaporanAuditTahunanData,
 } from "@/services/api";
 
 export default function LaporanAuditTahunanPage() {
@@ -41,22 +36,20 @@ export default function LaporanAuditTahunanPage() {
   const [exportingId, setExportingId] = useState<number | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
 
-  // State Detail Modal
   const [selectedDetailItem, setSelectedDetailItem] = useState<LaporanAuditTahunanData | null>(null);
   const [isDetailModalOpen, setIsDetailModalOpen] = useState<boolean>(false);
 
   const handleOpenDetail = async (item: LaporanAuditTahunanData) => {
     setSelectedDetailItem(item);
     setIsDetailModalOpen(true);
-    if (item.id) {
-      try {
-        const res = await getLaporanAuditTahunanById(item.id);
-        if (res && res.data) {
-          setSelectedDetailItem(res.data);
-        }
-      } catch (err) {
-        console.error("Gagal memuat detail lengkap:", err);
+    if (!item.id) return;
+    try {
+      const res = await getLaporanAuditTahunanById(item.id);
+      if (res?.data) {
+        setSelectedDetailItem(res.data);
       }
+    } catch (err) {
+      console.error("Gagal memuat detail lengkap:", err);
     }
   };
 
@@ -64,7 +57,7 @@ export default function LaporanAuditTahunanPage() {
     try {
       setIsLoading(true);
       const res = await getLaporanAuditTahunanList();
-      if (res && res.data) {
+      if (res?.data) {
         setItems(res.data);
       }
     } catch (err) {
@@ -115,7 +108,6 @@ export default function LaporanAuditTahunanPage() {
     }
   };
 
-  // Memoized filter items & stats to prevent expensive re-computations and memory churn
   const { filteredItems, totalFormulir, draftCount, selesaiCount, uniqueYears } = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
     const filtered = items.filter((item) => {
@@ -123,13 +115,9 @@ export default function LaporanAuditTahunanPage() {
         !q ||
         (item.no_dokumen || "").toLowerCase().includes(q) ||
         (item.tahun_smki?.toString() || "").includes(q) ||
-        (item.tim_auditor || []).some((aud) =>
-          aud.nama_auditor.toLowerCase().includes(q)
-        );
+        (item.tim_auditor || []).some((aud) => aud.nama_auditor.toLowerCase().includes(q));
 
-      const matchYear =
-        selectedYear === "all" || item.tahun_smki?.toString() === selectedYear;
-
+      const matchYear = selectedYear === "all" || item.tahun_smki?.toString() === selectedYear;
       const matchStatus =
         selectedStatus === "all" ||
         (item.status || "Draft").toLowerCase() === selectedStatus.toLowerCase();
@@ -137,14 +125,13 @@ export default function LaporanAuditTahunanPage() {
       return matchSearch && matchYear && matchStatus;
     });
 
-    const total = items.length;
     const drafts = items.filter((i) => (i.status || "Draft") === "Draft").length;
     const selesai = items.filter((i) => i.status === "Selesai").length;
     const years = Array.from(new Set(items.map((i) => i.tahun_smki?.toString()))).filter(Boolean);
 
     return {
       filteredItems: filtered,
-      totalFormulir: total,
+      totalFormulir: items.length,
       draftCount: drafts,
       selesaiCount: selesai,
       uniqueYears: years,
@@ -159,7 +146,6 @@ export default function LaporanAuditTahunanPage() {
           subtitle="Kelola rencana, cakupan, dan jadwal audit internal SMKI setiap tahun."
         />
 
-        {/* Status Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <StatCard
             title="Total Formulir"
@@ -187,7 +173,6 @@ export default function LaporanAuditTahunanPage() {
           />
         </div>
 
-        {/* Table Container */}
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
           <div className="p-5 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
@@ -209,15 +194,13 @@ export default function LaporanAuditTahunanPage() {
                   : "Tinjau jadwal audit internal SMKI dan unduh dokumen resmi untuk persiapan audit unit kerja."}
               </p>
             </div>
-            {(
-              <button
-                onClick={() => router.push("/smki/laporan-audit-tahunan/input")}
-                className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#065f46] hover:bg-[#047857] text-white font-semibold text-sm shadow-sm transition-all"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Tambah formulir</span>
-              </button>
-            )}
+            <button
+              onClick={() => router.push("/smki/laporan-audit-tahunan/input")}
+              className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#065f46] hover:bg-[#047857] text-white font-semibold text-sm shadow-sm transition-all"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Tambah formulir</span>
+            </button>
           </div>
 
           <div className="p-5 border-b border-slate-100 bg-slate-50/50 flex flex-wrap items-center gap-3 justify-between">
@@ -256,124 +239,17 @@ export default function LaporanAuditTahunanPage() {
             </div>
           </div>
 
-          {/* Table */}
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="bg-slate-50/75 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
-                  <th className="py-3 px-5">No. Dokumen</th>
-                  <th className="py-3 px-5 text-center">Tahun</th>
-                  <th className="py-3 px-5">Tim Auditor</th>
-                  <th className="py-3 px-5 text-center">Tanggal Berlaku</th>
-                  <th className="py-3 px-5 text-center">Status</th>
-                  <th className="py-3 px-5 text-center">Aksi</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-xs">
-                {isLoading ? (
-                  <tr>
-                    <td colSpan={6} className="py-12 text-center text-slate-500">
-                      <div className="flex items-center justify-center gap-2">
-                        <Loader2 className="w-5 h-5 animate-spin text-emerald-600" />
-                        <span>Memuat formulir audit internal...</span>
-                      </div>
-                    </td>
-                  </tr>
-                ) : filteredItems.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="py-12 text-center text-slate-400">
-                      Tidak ada formulir audit tahunan ditemukan.
-                    </td>
-                  </tr>
-                ) : (
-                  filteredItems.map((item) => {
-                    const lead = item.tim_auditor?.find((t) => t.peran === "Lead Auditor");
-                    const objCount = item.objek_audit?.length || 0;
-
-                    return (
-                      <tr key={item.id} className="hover:bg-slate-50/60 transition-colors">
-                        <td className="py-4 px-5">
-                          <div className="font-bold text-emerald-700">{item.no_dokumen}</div>
-                          <div className="text-[11px] text-slate-500 mt-0.5">
-                            {objCount} objek audit • Revisi: {item.no_revisi}
-                          </div>
-                        </td>
-                        <td className="py-4 px-5 text-center font-bold text-slate-700">
-                          {item.tahun_smki}
-                        </td>
-                        <td className="py-4 px-5">
-                          <div className="font-semibold text-slate-800">
-                            {lead ? lead.nama_auditor : item.tim_auditor?.[0]?.nama_auditor || "-"}
-                          </div>
-                          <div className="text-[11px] text-slate-500">
-                            Penyusun: {item.disusun_oleh || "-"}
-                          </div>
-                        </td>
-                        <td className="py-4 px-5 text-center text-slate-600 font-medium">
-                          {item.tanggal_berlaku}
-                        </td>
-                        <td className="py-4 px-5 text-center">
-                          <StatusBadge status={item.status || "Draft"} />
-                        </td>
-                        <td className="py-4 px-5 text-center">
-                          <div className="flex items-center justify-center gap-1">
-                            {/* Tombol Lihat Detail (Tersedia untuk Admin & User) */}
-                            <button
-                              onClick={() => handleOpenDetail(item)}
-                              title="Lihat Detail & Jadwal Lengkap"
-                              className="p-1.5 hover:bg-slate-100 text-slate-600 hover:text-slate-800 rounded transition"
-                            >
-                              <Eye className="w-4 h-4" />
-                            </button>
-
-                            {/* Tombol Export DOCX (Tersedia untuk Admin & User) */}
-                            <button
-                              onClick={() => handleExport(item.id!, item.tahun_smki)}
-                              disabled={exportingId === item.id}
-                              title="Export Formulir DOCX (FR-008)"
-                              className="p-1.5 hover:bg-emerald-50 text-emerald-700 hover:text-emerald-800 rounded transition"
-                            >
-                              {exportingId === item.id ? (
-                                <Loader2 className="w-4 h-4 animate-spin text-emerald-700" />
-                              ) : (
-                                <FileDown className="w-4 h-4" />
-                              )}
-                            </button>
-
-                            {/* Tombol Edit & Hapus (HANYA UNTUK ADMIN) */}
-                            {isAdmin && (
-                              <>
-                                <button
-                                  onClick={() => router.push(`/smki/laporan-audit-tahunan/input?id=${item.id}`)}
-                                  title="Edit Formulir"
-                                  className="p-1.5 hover:bg-amber-50 text-amber-700 hover:text-amber-800 rounded transition"
-                                >
-                                  <Pencil className="w-4 h-4" />
-                                </button>
-
-                                <button
-                                  onClick={() => handleDelete(item.id!)}
-                                  disabled={deletingId === item.id}
-                                  title="Hapus Formulir"
-                                  className="p-1.5 hover:bg-rose-50 text-rose-600 hover:text-rose-700 rounded transition"
-                                >
-                                  {deletingId === item.id ? (
-                                    <Loader2 className="w-4 h-4 animate-spin text-rose-600" />
-                                  ) : (
-                                    <Trash2 className="w-4 h-4" />
-                                  )}
-                                </button>
-                              </>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
+          <LaporanTahunanTable
+            items={filteredItems}
+            isLoading={isLoading}
+            isAdmin={isAdmin}
+            exportingId={exportingId}
+            deletingId={deletingId}
+            onOpenDetail={handleOpenDetail}
+            onExport={handleExport}
+            onEdit={(id) => router.push(`/smki/laporan-audit-tahunan/input?id=${id}`)}
+            onDelete={handleDelete}
+          />
 
           <div className="p-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
             <span>
@@ -382,7 +258,6 @@ export default function LaporanAuditTahunanPage() {
           </div>
         </div>
 
-        {/* Modal Detail Form Program Tahunan */}
         <DetailModal
           isOpen={isDetailModalOpen}
           onClose={() => setIsDetailModalOpen(false)}

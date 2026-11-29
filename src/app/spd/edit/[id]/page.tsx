@@ -141,14 +141,11 @@ export default function SpdEditPage({ params }: EditPageProps) {
           setDeskripsi(data.deskripsi || data.maksud || "");
           
           // Jika ada rekening code, cari di options
-          if (data.kodeRekening) {
-            const found = rekeningData.find(
-              (r: any) => r.kode_rekening === data.kodeRekening
-            );
-
-            if (found) {
-              setRekeningId(found.id);
-            }
+          const targetRekening = data.kodeRekening
+            ? rekeningData.find((r: any) => r.kode_rekening === data.kodeRekening)
+            : null;
+          if (targetRekening) {
+            setRekeningId(targetRekening.id);
           }
 
           // Parse peserta data
