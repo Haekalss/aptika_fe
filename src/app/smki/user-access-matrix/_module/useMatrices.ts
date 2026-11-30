@@ -21,27 +21,28 @@ export class MatrixSaveError extends Error {
   }
 }
 
-function serverError(error: unknown): MatrixSaveError {
-  if (isAxiosError(error)) {
-    const fields: Record<string, string> = {};
-    const errors = error.response?.data?.errors;
-    if (errors && typeof errors === "object") {
-      for (const [key, messages] of Object.entries(errors)) {
-        if (Array.isArray(messages) && typeof messages[0] === "string") {
-          fields[key] = messages[0];
-        }
-      }
-    }
-    const message =
-      error.response?.data?.message ??
-      (Object.keys(fields).length
-        ? "Periksa isian yang ditandai."
-        : "Data formulir belum dapat disimpan. Periksa koneksi lalu coba lagi.");
-    return new MatrixSaveError(message, fields);
+function extractValidationFields(errors: unknown): Record<string, string> {
+  const fields: Record<string, string> = {};
+  if (!errors || typeof errors !== "object") return fields;
+  for (const [key, messages] of Object.entries(errors)) {
+    const first = Array.isArray(messages) ? messages[0] : null;
+    if (typeof first === "string") fields[key] = first;
   }
-  return error instanceof MatrixSaveError
-    ? error
-    : new MatrixSaveError("Penyimpanan formulir gagal. Silakan coba kembali.");
+  return fields;
+}
+
+function serverError(error: unknown): MatrixSaveError {
+  if (!isAxiosError(error)) {
+    return error instanceof MatrixSaveError
+      ? error
+      : new MatrixSaveError("Penyimpanan formulir gagal. Silakan coba kembali.");
+  }
+  const fields = extractValidationFields(error.response?.data?.errors);
+  const fallbackMsg = Object.keys(fields).length
+    ? "Periksa isian yang ditandai."
+    : "Data formulir belum dapat disimpan. Periksa koneksi lalu coba lagi.";
+  const message = error.response?.data?.message ?? fallbackMsg;
+  return new MatrixSaveError(message, fields);
 }
 
 /** Data FR-033 diambil dari REST API Laravel, mengikuti pola modul SMKI lainnya. */
@@ -61,12 +62,9 @@ export function useMatrices() {
         setError("");
         setReady(true);
       } catch {
-        if (!controller.signal.aborted) {
-          setError(
-            "Daftar formulir FR-033 gagal dimuat dari server. Periksa koneksi lalu pilih Coba Lagi.",
-          );
-          setReady(true);
-        }
+        if (controller.signal.aborted) return;
+        setError("Daftar formulir FR-033 gagal dimuat dari server. Periksa koneksi lalu pilih Coba Lagi.");
+        setReady(true);
       }
     }
     void load();
@@ -91,8 +89,8 @@ export function useMatrices() {
       const [record] = parseMatrices(JSON.stringify([response.data]));
       setMatrices((current) => [record, ...current.filter((item) => item.id !== record.id)]);
       return record;
-    } catch (error) {
-      throw serverError(error);
+    } catch (err) {
+      throw serverError(err);
     }
   };
 

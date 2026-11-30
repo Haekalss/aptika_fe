@@ -1,4 +1,5 @@
 import { api } from "@/services/api";
+import { resolveBaseUrl } from "@/services/modules/client";
 
 /** Data penanda tangan dari master pegawai. */
 export interface TtePegawai {
@@ -64,7 +65,7 @@ export const getTteImageUrl = (
   pegawaiId: number | string,
   unit?: string
 ): string => {
-  const base = process.env.NEXT_PUBLIC_API_URL || "https://aptika-be.wasmer.dev/api";
+  const base = resolveBaseUrl();
   const qs = unit ? `?unit=${encodeURIComponent(unit)}` : "";
   return `${base}/tte/spesimen/${pegawaiId}${qs}`;
 };

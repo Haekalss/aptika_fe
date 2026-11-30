@@ -15,6 +15,12 @@ import {
   LampiranStatusSection,
 } from "@/components/smki/pelaporan-insiden/BagianIISections";
 import {
+  EDIT_TABS,
+  rowToInitial,
+  rowToSummary,
+  type EditTabId,
+} from "@/components/smki/pelaporan-insiden/editHelpers";
+import {
   buildBagianIIFormData,
   downloadInsidenDocx,
   fetchInsidenDetail,
@@ -26,66 +32,6 @@ import InsidenExportModal from "@/components/smki/pelaporan-insiden/InsidenExpor
 import { useInsidenLookup } from "@/components/smki/pelaporan-insiden/useInsidenLookup";
 import { useAuthStore } from "@/store/useAuthStore";
 
-const TABS = [
-  { id: "ringkasan", label: "Ringkasan", hint: "Bagian I • read-only" },
-  { id: "identitas", label: "Identitas", hint: "Instansi & PIC" },
-  { id: "kejadian", label: "Kejadian", hint: "Dampak & tindakan" },
-  { id: "lampiran", label: "Lampiran", hint: "Bukti & status" },
-] as const;
-
-type TabId = (typeof TABS)[number]["id"];
-
-function joinPair(a?: string | null, b?: string | null): string {
-  const left = (a ?? "").trim();
-  const right = (b ?? "").trim();
-  if (left && right) return `${left} / ${right}`;
-  return left || right || "Belum dilengkapi";
-}
-
-function rowToSummary(row: InsidenRow) {
-  return {
-    pelapor: `${row.nama_pelapor}${row.jabatan_pelapor ? ` / ${row.jabatan_pelapor}` : ""}`,
-    kategori: `${row.kategori_insiden} / ${row.jenis_layanan}`,
-    sistem: `${row.nama_sistem}${row.jenis_sistem ? ` / ${row.jenis_sistem}` : ""}`,
-    waktu: new Date(row.waktu_kejadian).toLocaleString("id-ID", {
-      day: "2-digit",
-      month: "long",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    }),
-    instansi: joinPair(row.instansi_pelapor, row.nip_pelapor),
-    kontak: joinPair(row.no_hp_pelapor, row.email_pelapor),
-    urlIp: joinPair(row.url, row.ip_address),
-    osWeb: joinPair(row.os, row.web_server),
-    buktiNama: row.bukti_pelapor_nama ?? "Belum ada lampiran",
-    buktiUkuran: row.bukti_pelapor_url ? "Lampiran Pelapor" : "Belum ada lampiran",
-    buktiUrl: row.bukti_pelapor_url ?? null,
-  };
-}
-
-function rowToInitial(row: InsidenRow): BagianIIData {
-  return {
-    namaInstansi: row.nama_instansi_pemilik ?? "",
-    telpFax: row.telp_fax_instansi ?? "",
-    emailInstansi: row.email_instansi ?? "",
-    alamat: row.alamat_instansi ?? "",
-    namaPic: row.nama_pic ?? "",
-    jabatanPic: row.jabatan_pic ?? "",
-    nipPic: row.nip_pic ?? "",
-    noHpPic: row.no_hp_pic ?? "",
-    emailPic: row.email_pic ?? "",
-    lokasi: row.lokasi_insiden ?? "",
-    deskripsi: row.deskripsi_kejadian ?? "",
-    isp: row.isp ?? "",
-    downtime: row.is_downtime ? "Ya" : "Tidak",
-    durasi: row.durasi_downtime ?? "",
-    tindakan: row.tindakan_awal ?? "",
-    status: row.status_laporan ?? "Menunggu Pemilik Sistem",
-    files: [],
-  };
-}
-
 export default function EditLaporanPage() {
   const router = useRouter();
   const params = useParams<{ id: string }>();
@@ -93,8 +39,7 @@ export default function EditLaporanPage() {
   const id = params.id;
   const back = () => router.push("/smki/pelaporan-insiden");
   const { user, isAdminAptika } = useAuthStore();
-  const isAdmin = user?.role === "admin" || isAdminAptika;
-  const canEditStatus = isAdmin;
+  const canEditStatus = user?.role === "admin" || isAdminAptika;
 
   const { docNo, docDefaults } = useInsidenLookup();
   const [row, setRow] = useState<InsidenRow | null>(null);
@@ -102,15 +47,15 @@ export default function EditLaporanPage() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [pemilikRemoved, setPemilikRemoved] = useState(false);
-  const [tab, setTab] = useState<TabId>(() => {
-    const q = searchParams.get("tab") as TabId | null;
-    return q && TABS.some((t) => t.id === q) ? q : "ringkasan";
+  const [tab, setTab] = useState<EditTabId>(() => {
+    const q = searchParams.get("tab") as EditTabId | null;
+    return q && EDIT_TABS.some((t) => t.id === q) ? q : "ringkasan";
   });
   const [tabError, setTabError] = useState("");
   const [exportOpen, setExportOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
 
-  const goTab = (t: TabId) => {
+  const goTab = (t: EditTabId) => {
     setTab(t);
     setTabError("");
     router.replace(`/smki/pelaporan-insiden/edit/${id}?tab=${t}`, { scroll: false });
@@ -145,25 +90,21 @@ export default function EditLaporanPage() {
     } as Record<string, boolean>;
   }, [form]);
 
-  const validateTab = (t: TabId): boolean => {
+  const validateTab = (t: EditTabId): boolean => {
     if (!form) return false;
-    if (t === "identitas") {
-      if (!form.namaInstansi.trim() || !form.namaPic.trim()) {
-        setTabError("Nama instansi dan nama PIC wajib diisi sebelum lanjut.");
-        return false;
-      }
+    if (t === "identitas" && (!form.namaInstansi.trim() || !form.namaPic.trim())) {
+      setTabError("Nama instansi dan nama PIC wajib diisi sebelum lanjut.");
+      return false;
     }
-    if (t === "kejadian") {
-      if (!form.deskripsi.trim()) {
-        setTabError("Deskripsi kejadian wajib diisi sebelum lanjut.");
-        return false;
-      }
+    if (t === "kejadian" && !form.deskripsi.trim()) {
+      setTabError("Deskripsi kejadian wajib diisi sebelum lanjut.");
+      return false;
     }
     setTabError("");
     return true;
   };
 
-  const order: TabId[] = ["ringkasan", "identitas", "kejadian", "lampiran"];
+  const order: EditTabId[] = ["ringkasan", "identitas", "kejadian", "lampiran"];
   const idx = order.indexOf(tab);
   const goNext = () => {
     if (!validateTab(tab)) return;
@@ -173,10 +114,10 @@ export default function EditLaporanPage() {
     if (idx > 0) goTab(order[idx - 1]);
   };
 
-  const handleDoExport = async (params: InsidenDocxParams) => {
+  const handleDoExport = async (p: InsidenDocxParams) => {
     setExporting(true);
     try {
-      await downloadInsidenDocx(id, params);
+      await downloadInsidenDocx(id, p);
       toast.success("Dokumen FR-016 (.docx) berhasil diunduh.");
       setExportOpen(false);
     } catch {
@@ -235,9 +176,9 @@ export default function EditLaporanPage() {
         ) : (
           <>
             <StepTabs
-              steps={TABS.map((t) => ({ ...t }))}
+              steps={EDIT_TABS.map((t) => ({ ...t }))}
               active={tab}
-              onChange={(v) => goTab(v as TabId)}
+              onChange={(v) => goTab(v as EditTabId)}
               completed={completed}
             />
             {tabError && (
@@ -263,19 +204,19 @@ export default function EditLaporanPage() {
                       <span>Unduh Dokumen FR-016 (.docx)</span>
                     </button>
                     <LampiranStatusSection
-                    form={form}
-                    setForm={setForm as React.Dispatch<React.SetStateAction<BagianIIData>>}
-                    existingPemilik={
-                      row.bukti_pemilik_url
-                        ? { nama: row.bukti_pemilik_nama ?? "lampiran", url: row.bukti_pemilik_url }
-                        : null
-                    }
-                    pemilikRemoved={pemilikRemoved}
-                    pemilikId={row.id}
-                    onRemovePemilik={() => setPemilikRemoved(true)}
-                    onRestorePemilik={() => setPemilikRemoved(false)}
-                    canEditStatus={canEditStatus}
-                  />
+                      form={form}
+                      setForm={setForm as React.Dispatch<React.SetStateAction<BagianIIData>>}
+                      existingPemilik={
+                        row.bukti_pemilik_url
+                          ? { nama: row.bukti_pemilik_nama ?? "lampiran", url: row.bukti_pemilik_url }
+                          : null
+                      }
+                      pemilikRemoved={pemilikRemoved}
+                      pemilikId={row.id}
+                      onRemovePemilik={() => setPemilikRemoved(true)}
+                      onRestorePemilik={() => setPemilikRemoved(false)}
+                      canEditStatus={canEditStatus}
+                    />
                   </>
                 )}
               </div>
