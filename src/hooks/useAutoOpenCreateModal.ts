@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { useSearchParams } from "next/navigation";
+import { usePathname } from "next/navigation";
 
 export function useAutoOpenCreateModal(onOpen: () => void) {
-  const searchParams = useSearchParams();
+  const pathname = usePathname();
   const onOpenRef = useRef(onOpen);
   const triggeredKeyRef = useRef<string | null>(null);
 
@@ -13,9 +13,11 @@ export function useAutoOpenCreateModal(onOpen: () => void) {
   }, [onOpen]);
 
   useEffect(() => {
-    const action = searchParams.get("action");
-    const createId = searchParams.get("createId");
-    const currentKey = `${action ?? ""}:${createId ?? ""}`;
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const action = params.get("action");
+    const createId = params.get("createId");
+    const currentKey = `${pathname}:${action ?? ""}:${createId ?? ""}`;
 
     if ((action === "create" || createId) && triggeredKeyRef.current !== currentKey) {
       triggeredKeyRef.current = currentKey;
@@ -28,5 +30,5 @@ export function useAutoOpenCreateModal(onOpen: () => void) {
         return () => clearTimeout(timer);
       }
     }
-  }, [searchParams]);
+  }, [pathname]);
 }
