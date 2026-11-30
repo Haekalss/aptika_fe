@@ -1,34 +1,60 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
-import { ArrowLeft, ChevronRight, Loader2, Send, Sparkles, X } from "lucide-react";
+import { ArrowUpRight, Send, Sparkles, X } from "lucide-react";
 import { useAuthStore } from "@/store/useAuthStore";
-import { matchNavigationIntent, NavMatchResult } from "@/lib/nav-bot/matcher";
-import {
-  MAIN_MODULES,
-  MainModuleItem,
-  NAV_ROUTE_REGISTRY,
-  NavRouteItem,
-  UserRole,
-} from "@/lib/nav-bot/route-registry";
+import { NAV_SUCCESS_REPLIES } from "@/lib/nav-bot/keywords";
+import { SHORT_FORM_HANDLERS } from "@/lib/nav-bot/form-handlers";
+import NavBotMiniForm from "./NavBotMiniForm";
+import { matchNavigationIntent } from "@/lib/nav-bot/matcher";
+import { NavRouteItem, UserRole } from "@/lib/nav-bot/route-registry";
 
 interface ChatMessage {
   id: string;
   sender: "user" | "bot";
   text: string;
+  time?: string;
   suggestions?: NavRouteItem[];
+  formKey?: string;
 }
 
-const SMKI_GROUPS = [
-  "Aset & Inventarisasi",
-  "Kontrol Akses",
-  "Audit & Kepatuhan",
-  "Operasional & Keamanan",
-];
+function getCurrentTime(): string {
+  return new Date().toLocaleTimeString("id-ID", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function getGreetingByTime(name?: string): string {
+  const hour = new Date().getHours();
+  const sapa =
+    hour < 11 ? "Selamat pagi" : hour < 15 ? "Selamat siang" : hour < 18 ? "Selamat sore" : "Selamat malam";
+  const userName = name ? `, ${name}` : "";
+  return `${sapa}${userName}! Mau buka halaman atau isi form apa hari ini?`;
+}
+
+const WELCOME_MESSAGE: ChatMessage = {
+  id: "welcome",
+  sender: "bot",
+  text: getGreetingByTime(),
+};
 
 const MAX_SESSION_MS = 5 * 60 * 1000;
 const IDLE_TIMEOUT_MS = 2 * 60 * 1000;
+
+function getNow(): number {
+  return Date.now();
+}
+
+function nextMessageId(suffix: string): string {
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 7)}-${suffix}`;
+}
+
+function pickRandomReply(replies: string[]): string {
+  return replies[Math.floor(Math.random() * replies.length)];
+}
 
 export default function NavBotWidget() {
   const router = useRouter();
@@ -38,16 +64,16 @@ export default function NavBotWidget() {
 
   const [isOpen, setIsOpen] = useState(false);
   const [input, setInput] = useState("");
-  const [activeModule, setActiveModule] = useState<MainModuleItem | null>(null);
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [messages, setMessages] = useState<ChatMessage[]>([WELCOME_MESSAGE]);
   const [sessionExpiresAt, setSessionExpiresAt] = useState<number | null>(null);
   const [lastActivityAt, setLastActivityAt] = useState<number | null>(null);
-  const [isSearching, setIsSearching] = useState(false);
-  const [redirectingTo, setRedirectingTo] = useState<string | null>(null);
+  const [isTyping, setIsTyping] = useState(false);
+  const [activeFormMsgId, setActiveFormMsgId] = useState<string | null>(null);
+  const [formValues, setFormValues] = useState<Record<string, string>>({});
+  const [isSubmittingForm, setIsSubmittingForm] = useState(false);
 
   const inputRef = useRef<HTMLInputElement>(null);
   const listEndRef = useRef<HTMLDivElement>(null);
-  const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -65,20 +91,31 @@ export default function NavBotWidget() {
       const t = setTimeout(() => inputRef.current?.focus(), 60);
       return () => clearTimeout(t);
     }
-  }, [isOpen, activeModule]);
+  }, [isOpen]);
 
   useEffect(() => {
     listEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, isOpen, isSearching, redirectingTo]);
+  }, [messages, isOpen, isTyping]);
 
   useEffect(() => {
-    if (!activeModule || !sessionExpiresAt || !lastActivityAt) return;
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const createId = params.get("createId");
+    if (!createId) return;
+
+    const timer = setTimeout(() => {
+      document.getElementById(createId)?.click();
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!sessionExpiresAt || !lastActivityAt) return;
 
     const timer = setInterval(() => {
       const now = Date.now();
       if (now >= sessionExpiresAt || now - lastActivityAt >= IDLE_TIMEOUT_MS) {
-        setActiveModule(null);
-        setMessages([]);
+        setMessages([WELCOME_MESSAGE]);
         setSessionExpiresAt(null);
         setLastActivityAt(null);
         setInput("");
@@ -86,283 +123,326 @@ export default function NavBotWidget() {
     }, 5000);
 
     return () => clearInterval(timer);
-  }, [activeModule, sessionExpiresAt, lastActivityAt]);
+  }, [sessionExpiresAt, lastActivityAt]);
 
   const hasToken =
     typeof window !== "undefined" && Boolean(localStorage.getItem("token"));
 
-  if (!initialized || !user || !hasToken || pathname === "/login") {
+  // Hanya tampil setelah login dan tidak muncul di landing page (/) atau /login
+  if (!initialized || !user || !hasToken || pathname === "/" || pathname === "/login") {
     return null;
   }
 
   const role: UserRole = user.role === "admin" ? "admin" : "user";
-  const visibleModules = MAIN_MODULES.filter((m) => m.allowedRoles.includes(role));
+
+  const toggleOpen = () => {
+    setIsOpen((prev) => {
+      const next = !prev;
+      if (next) {
+        const now = Date.now();
+        if (!sessionExpiresAt) setSessionExpiresAt(now + MAX_SESSION_MS);
+        setLastActivityAt(now);
+      }
+      return next;
+    });
+  };
 
   const navigateTo = (route: NavRouteItem) => {
     router.prefetch(route.path);
-    if (activeModule) {
-      setLastActivityAt(Date.now());
-    }
-    setRedirectingTo(route.title);
+    setLastActivityAt(getNow());
     setInput("");
-    setTimeout(() => {
-      setRedirectingTo(null);
-      router.push(route.path);
-    }, 300);
+    router.push(route.path);
   };
 
-  const openModuleChat = (mod: MainModuleItem) => {
-    const moduleRoutes = NAV_ROUTE_REGISTRY.filter(
-      (r) =>
-        r.allowedRoles.includes(role) &&
-        mod.prefixes.some((prefix) => r.path.startsWith(prefix))
-    );
+  const handleMiniFormSubmit = async (formKey: string) => {
+    const formCfg = SHORT_FORM_HANDLERS[formKey];
+    if (!formCfg || isSubmittingForm) return;
 
-    const now = Date.now();
-    setActiveModule(mod);
-    setSessionExpiresAt(now + MAX_SESSION_MS);
-    setLastActivityAt(now);
-    setInput("");
-    setMessages([
+    setIsSubmittingForm(true);
+    try {
+      await formCfg.submit(formValues);
+      setActiveFormMsgId(null);
+      setFormValues({});
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: nextMessageId("b"),
+          sender: "bot",
+          text: `Data ${formCfg.title} berhasil disimpan! Mengarahkan ke halaman daftar...`,
+          time: getCurrentTime(),
+        },
+      ]);
+      window.dispatchEvent(
+        new CustomEvent("navbot:data-created", { detail: { path: formCfg.redirectPath } })
+      );
+      if (pathname === formCfg.redirectPath) {
+        router.refresh();
+      } else {
+        router.prefetch(formCfg.redirectPath);
+        router.push(formCfg.redirectPath);
+      }
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : "Gagal menyimpan data. Periksa kembali isian Anda.";
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: nextMessageId("b"),
+          sender: "bot",
+          text: msg,
+          time: getCurrentTime(),
+        },
+      ]);
+    } finally {
+      setIsSubmittingForm(false);
+    }
+  };
+
+  const handleMiniFormCancel = () => {
+    setActiveFormMsgId(null);
+    setFormValues({});
+    setMessages((prev) => [
+      ...prev,
       {
-        id: `mod-${mod.id}-${now}`,
+        id: nextMessageId("b"),
         sender: "bot",
-        text: `Anda berada di menu ${mod.title}. Pilih halaman di bawah atau ketik tujuan Anda:`,
-        suggestions: moduleRoutes.slice(0, 8),
+        text: "Pengisian form dibatalkan. Silakan ketik tujuan lain.",
+        time: getCurrentTime(),
       },
     ]);
   };
 
-  const backToMainMenu = () => {
-    setActiveModule(null);
-    setMessages([]);
-    setSessionExpiresAt(null);
-    setLastActivityAt(null);
-    setInput("");
-  };
-
-  const sendQuery = async (query: string) => {
-    if (activeModule) {
-      setLastActivityAt(Date.now());
-    }
+  const sendQuery = (query: string) => {
+    const now = getNow();
+    if (!sessionExpiresAt) setSessionExpiresAt(now + MAX_SESSION_MS);
+    setLastActivityAt(now);
 
     const userMsg: ChatMessage = {
-      id: `${Date.now()}-u`,
+      id: nextMessageId("u"),
       sender: "user",
       text: query,
+      time: getCurrentTime(),
     };
 
     setMessages((prev) => [...prev, userMsg]);
     setInput("");
-    setIsSearching(true);
+    setIsTyping(true);
 
-    abortRef.current?.abort();
-    const controller = new AbortController();
-    abortRef.current = controller;
-
-    let result: NavMatchResult;
-    try {
-      const res = await fetch("/api/nav-bot", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query, role }),
-        signal: controller.signal,
-      });
-      result = await res.json();
-    } catch {
-      result = matchNavigationIntent(query, role);
-    } finally {
-      setIsSearching(false);
-    }
-
+    // Pencocokan instan di memori & prefetch halaman tujuan selama jeda mengetik
+    const result = matchNavigationIntent(query, role);
     if (result.status === "matched" && result.target) {
-      navigateTo(result.target);
-      return;
+      router.prefetch(result.target.path);
     }
 
-    let botMsg: ChatMessage;
-    if (result.status === "ambiguous" && result.suggestions.length > 0) {
-      result.suggestions.forEach((s) => router.prefetch(s.path));
-      botMsg = {
-        id: `${Date.now()}-b`,
-        sender: "bot",
-        text: "Pilih halaman tujuan Anda:",
-        suggestions: result.suggestions,
-      };
-    } else {
-      botMsg = {
-        id: `${Date.now()}-b`,
-        sender: "bot",
-        text: "Halaman tidak ditemukan atau tidak tersedia untuk role Anda. Coba kata kunci lain.",
-      };
-    }
+    // Kirim telemetri/hit endpoint secara non-blocking di background
+    fetch("/api/nav-bot", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query, role }),
+    }).catch(() => {});
 
-    setMessages((prev) => [...prev, botMsg]);
+    setTimeout(() => {
+      setIsTyping(false);
+
+      if (result.status === "short_form" && result.shortFormKey) {
+        const formCfg = SHORT_FORM_HANDLERS[result.shortFormKey];
+        if (formCfg) {
+          const initialValues: Record<string, string> = {};
+          for (const f of formCfg.fields) {
+            initialValues[f.name] = f.type === "select" && f.options?.[0] ? f.options[0] : "";
+          }
+          const formMsgId = nextMessageId("b");
+          setFormValues(initialValues);
+          setActiveFormMsgId(formMsgId);
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: formMsgId,
+              sender: "bot",
+              text: `Silakan isi form ${formCfg.title} di bawah ini:`,
+              time: getCurrentTime(),
+              formKey: formCfg.key,
+            },
+          ]);
+          return;
+        }
+      }
+
+      if (result.status === "matched" && result.target) {
+        const replyText = pickRandomReply(NAV_SUCCESS_REPLIES).replace(
+          "{title}",
+          result.target.title
+        );
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: nextMessageId("b"),
+            sender: "bot",
+            text: replyText,
+            time: getCurrentTime(),
+          },
+        ]);
+        navigateTo(result.target);
+        return;
+      }
+
+      const botMsg: ChatMessage =
+        result.status === "chat" && result.reply
+          ? {
+              id: nextMessageId("b"),
+              sender: "bot",
+              text: result.reply,
+              time: getCurrentTime(),
+            }
+          : {
+              id: nextMessageId("b"),
+              sender: "bot",
+              text: "Hmm, saya belum menemukan halaman itu untuk role Anda. Coba ketik misalnya: 'tambah aset', 'notulen', atau 'spd'.",
+              time: getCurrentTime(),
+            };
+
+      setMessages((prev) => [...prev, botMsg]);
+    }, 80);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const query = input.trim();
-    if (!query || isSearching) return;
-    await sendQuery(query);
+    if (!query) return;
+    sendQuery(query);
   };
 
   return (
     <div className="fixed bottom-5 right-5 z-50 flex flex-col items-end">
       {isOpen && (
-        <div className="mb-3 w-80 sm:w-96 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-950 dark:text-slate-50 shadow-2xl overflow-hidden flex flex-col transition-all duration-200">
-          {/* Header shadcn style */}
-          <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-900 text-white">
+        <div className="mb-3 w-[350px] sm:w-[400px] rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-950 dark:text-slate-50 shadow-2xl overflow-hidden flex flex-col transition-all duration-200">
+          <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200 dark:border-slate-800 bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 text-white">
             <div className="flex items-center gap-2.5">
-              {activeModule ? (
-                <button
-                  type="button"
-                  onClick={backToMainMenu}
-                  className="inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded-md bg-white/10 hover:bg-white/20 text-white transition-colors"
-                  aria-label="Kembali ke Menu Utama"
-                >
-                  <ArrowLeft className="w-3.5 h-3.5" />
-                  <span>Menu</span>
-                </button>
-              ) : (
-                <img
+              <div className="relative">
+                <Image
                   src="/image/nav-bot-logo.png"
                   alt="Bot Navigasi"
-                  className="w-8 h-8 rounded-full object-contain bg-white p-0.5 shadow-sm"
+                  width={36}
+                  height={36}
+                  className="w-9 h-9 rounded-full object-contain bg-white p-0.5 shadow-sm"
                 />
-              )}
+                <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-slate-900" />
+              </div>
               <div>
                 <p className="text-sm font-semibold leading-none tracking-tight flex items-center gap-1.5">
-                  {activeModule ? activeModule.title : "Bot Navigasi Aptika"}
+                  Asisten Navigasi Aptika
                   <Sparkles className="w-3.5 h-3.5 text-blue-400" />
                 </p>
-                <p className="text-[11px] text-slate-400 mt-1">
-                  Role: {role} • Ctrl+K
+                <p className="text-[11px] text-emerald-300/90 mt-1">
+                  Online • {role} • Ctrl+K
                 </p>
               </div>
             </div>
             <button
               type="button"
               onClick={() => setIsOpen(false)}
-              className="p-1.5 rounded-md text-slate-400 hover:text-white hover:bg-white/10 transition-colors"
+              className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors"
               aria-label="Tutup bot navigasi"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
 
-          {!activeModule ? (
-            <div className="p-3 bg-slate-50/70 dark:bg-slate-900/50 space-y-2 max-h-80 overflow-y-auto">
-              <p className="text-xs font-medium text-slate-500 dark:text-slate-400 px-0.5">
-                Pilih modul layanan atau ketik langsung tujuan Anda:
-              </p>
-              <div className="grid grid-cols-1 gap-1.5">
-                {visibleModules.map((mod) => (
-                  <button
-                    key={mod.id}
-                    type="button"
-                    onMouseEnter={() => router.prefetch(mod.defaultPath)}
-                    onClick={() => openModuleChat(mod)}
-                    className="group w-full text-left px-3 py-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-500/60 hover:shadow-sm active:scale-[0.99] transition-all duration-150 flex items-center justify-between"
-                  >
-                    <div>
-                      <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
-                        {mod.title}
-                      </p>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                        {mod.description}
-                      </p>
-                    </div>
-                    <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-blue-600 group-hover:translate-x-0.5 transition-all" />
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : (
-            <>
-              {activeModule.id === "smki" && (
-                <div className="px-3 py-2 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/70 flex items-center gap-1.5 flex-wrap">
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                    Grup:
-                  </span>
-                  {SMKI_GROUPS.map((grp) => (
-                    <button
-                      key={grp}
-                      type="button"
-                      onClick={() => sendQuery(grp)}
-                      className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-slate-100 hover:bg-blue-50 dark:bg-slate-800 dark:hover:bg-blue-950/60 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:text-blue-700 dark:hover:text-blue-300 hover:border-blue-300 transition-all active:scale-95"
-                    >
-                      {grp}
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              <div className="h-64 overflow-y-auto p-3 space-y-2.5 text-sm bg-slate-50/50 dark:bg-slate-950">
-                {messages.map((msg) => (
+          <div className="h-80 overflow-y-auto p-3.5 space-y-3 text-sm bg-slate-50/70 dark:bg-slate-950">
+            {messages.map((msg) => (
+              <div
+                key={msg.id}
+                className={`flex flex-col ${
+                  msg.sender === "user" ? "items-end" : "items-start"
+                }`}
+              >
+                <div
+                  className={`flex items-end gap-2 max-w-[88%] ${
+                    msg.sender === "user" ? "flex-row-reverse" : "flex-row"
+                  }`}
+                >
+                  {msg.sender === "bot" && (
+                    <Image
+                      src="/image/nav-bot-logo.png"
+                      alt="Bot"
+                      width={24}
+                      height={24}
+                      className="w-6 h-6 rounded-full object-contain bg-white border border-slate-200 dark:border-slate-700 p-0.5 shrink-0"
+                    />
+                  )}
                   <div
-                    key={msg.id}
-                    className={`flex flex-col ${
-                      msg.sender === "user" ? "items-end" : "items-start"
+                    className={`rounded-2xl px-3.5 py-2 text-xs leading-relaxed shadow-xs ${
+                      msg.sender === "user"
+                        ? "bg-gradient-to-br from-blue-600 to-indigo-600 text-white rounded-br-xs"
+                        : "bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-800 rounded-bl-xs"
                     }`}
                   >
-                    <div
-                      className={`max-w-[85%] rounded-lg px-3 py-2 text-xs leading-relaxed shadow-xs ${
-                        msg.sender === "user"
-                          ? "bg-blue-600 text-white"
-                          : "bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-800"
-                      }`}
-                    >
-                      {msg.text}
-                    </div>
-
-                    {msg.suggestions && msg.suggestions.length > 0 && (
-                      <div className="mt-2 flex flex-wrap gap-1.5 max-w-[95%]">
-                        {msg.suggestions.map((s) => (
-                          <button
-                            key={s.path}
-                            type="button"
-                            onMouseEnter={() => router.prefetch(s.path)}
-                            onClick={() => navigateTo(s)}
-                            className="text-left text-xs px-2.5 py-1.5 rounded-md bg-white hover:bg-blue-50 dark:bg-slate-900 dark:hover:bg-blue-950/50 text-slate-800 dark:text-slate-200 hover:text-blue-700 dark:hover:text-blue-300 border border-slate-200 dark:border-slate-800 hover:border-blue-400 shadow-xs active:scale-95 transition-all duration-150"
-                          >
-                            <span className="font-medium block">{s.title}</span>
-                            <span className="block text-[10px] text-slate-400">
-                              {s.path}
-                            </span>
-                          </button>
-                        ))}
-                      </div>
+                    <p>{msg.text}</p>
+                    {msg.time && (
+                      <span
+                        className={`block text-[9px] mt-1 ${
+                          msg.sender === "user" ? "text-blue-100/80 text-right" : "text-slate-400"
+                        }`}
+                      >
+                        {msg.time}
+                      </span>
                     )}
                   </div>
-                ))}
+                </div>
 
-                {/* Animasi saat user mengetik / bot mencari */}
-                {isSearching && (
-                  <div className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 w-fit">
-                    <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-bounce [animation-delay:-0.3s]" />
-                    <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-bounce [animation-delay:-0.15s]" />
-                    <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-bounce" />
+                {msg.formKey &&
+                  activeFormMsgId === msg.id &&
+                  SHORT_FORM_HANDLERS[msg.formKey] && (
+                    <NavBotMiniForm
+                      formCfg={SHORT_FORM_HANDLERS[msg.formKey]}
+                      formValues={formValues}
+                      isSubmitting={isSubmittingForm}
+                      onChange={(name, value) =>
+                        setFormValues((prev) => ({ ...prev, [name]: value }))
+                      }
+                      onSubmit={() => handleMiniFormSubmit(msg.formKey!)}
+                      onCancel={handleMiniFormCancel}
+                    />
+                  )}
+
+                {msg.suggestions && msg.suggestions.length > 0 && (
+                  <div className="mt-2 ml-8 flex flex-col gap-1.5 w-[85%]">
+                    {msg.suggestions.map((s) => (
+                      <button
+                        key={s.path}
+                        type="button"
+                        onMouseEnter={() => router.prefetch(s.path)}
+                        onClick={() => navigateTo(s)}
+                        className="group text-left text-xs px-3 py-2 rounded-xl bg-white hover:bg-blue-50/80 dark:bg-slate-900 dark:hover:bg-blue-950/50 text-slate-800 dark:text-slate-200 hover:text-blue-700 dark:hover:text-blue-300 border border-slate-200 dark:border-slate-800 hover:border-blue-400 shadow-xs active:scale-[0.98] transition-all duration-150 flex items-center justify-between"
+                      >
+                        <div className="min-w-0 pr-2">
+                          <span className="font-medium block truncate">{s.title}</span>
+                          <span className="block text-[10px] text-slate-400 truncate">
+                            {s.path}
+                          </span>
+                        </div>
+                        <ArrowUpRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-blue-600 shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                      </button>
+                    ))}
                   </div>
                 )}
-
-                {/* Animasi saat redirect ke halaman tujuan */}
-                {redirectingTo && (
-                  <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 text-xs animate-pulse">
-                    <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
-                    <span className="font-medium">Mengarahkan ke {redirectingTo}...</span>
-                  </div>
-                )}
-
-                <div ref={listEndRef} />
               </div>
-            </>
-          )}
+            ))}
 
-          {/* Input footer shadcn style */}
+            {isTyping && (
+              <div className="flex items-center gap-1.5 px-3 py-2 rounded-2xl rounded-bl-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 w-fit">
+                <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-bounce [animation-delay:-0.3s]" />
+                <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-bounce [animation-delay:-0.15s]" />
+                <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-bounce" />
+              </div>
+            )}
+
+            <div ref={listEndRef} />
+          </div>
+
           <form
             onSubmit={handleSubmit}
-            className="flex items-center gap-2 p-2.5 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950"
+            className="flex items-center gap-2 p-3 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950"
           >
             <input
               ref={inputRef}
@@ -370,26 +450,18 @@ export default function NavBotWidget() {
               value={input}
               onChange={(e) => {
                 setInput(e.target.value);
-                if (activeModule) setLastActivityAt(Date.now());
+                setLastActivityAt(Date.now());
               }}
-              placeholder={
-                activeModule
-                  ? `Cari di ${activeModule.title}...`
-                  : "Ketik tujuan (misal: nodin, cctv, spd)..."
-              }
-              className="flex-1 h-9 text-xs px-3 rounded-md border border-slate-200 dark:border-slate-800 bg-transparent text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 transition-all"
+              placeholder="Ketik tujuan (misal: tambah aset, nodin)..."
+              className="flex-1 h-9 text-xs px-3.5 rounded-full border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 transition-all"
             />
             <button
               type="submit"
-              disabled={isSearching || !input.trim()}
-              className="inline-flex items-center justify-center h-9 px-3 rounded-md bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:pointer-events-none text-white text-xs font-medium shadow-xs active:scale-95 transition-all"
+              disabled={!input.trim()}
+              className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:pointer-events-none text-white shadow-xs active:scale-95 transition-all shrink-0"
               aria-label="Kirim"
             >
-              {isSearching ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <Send className="w-3.5 h-3.5" />
-              )}
+              <Send className="w-3.5 h-3.5" />
             </button>
           </form>
         </div>
@@ -397,13 +469,15 @@ export default function NavBotWidget() {
 
       <button
         type="button"
-        onClick={() => setIsOpen((prev) => !prev)}
+        onClick={toggleOpen}
         className="w-16 h-16 rounded-full bg-white dark:bg-slate-900 border-2 border-blue-500/40 dark:border-slate-700 shadow-xl hover:scale-105 active:scale-95 transition-all duration-150 flex items-center justify-center p-2"
         aria-label="Buka Bot Navigasi"
       >
-        <img
+        <Image
           src="/image/nav-bot-logo.png"
           alt="Navigasi"
+          width={48}
+          height={48}
           className="w-full h-full rounded-full object-contain"
         />
       </button>

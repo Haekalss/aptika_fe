@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import toast from "react-hot-toast";
+import { useAutoOpenCreateModal } from "@/hooks/useAutoOpenCreateModal";
 import ServiceRouteGuard from "@/components/auth/ServiceRouteGuard";
 import { useAuthStore } from "@/store/useAuthStore";
 import ConfirmModal from "@/components/ui/ConfirmModal";
@@ -70,6 +71,7 @@ export default function DaftarRekamanPage() {
 
   const [lookups, setLookups] = useState<LookupData>({ klasifikasi: [], retensi: [], pemilik: [] });
   const [isFormOpen, setIsFormOpen] = useState(false);
+  useAutoOpenCreateModal(() => setIsFormOpen(true));
   const [selectedItem, setSelectedItem] = useState<DaftarRekamanItem | null>(null);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [itemToDelete, setItemToDelete] = useState<DaftarRekamanItem | null>(null);
@@ -109,6 +111,16 @@ export default function DaftarRekamanPage() {
   }, []);
 
   useEffect(() => { loadLookups(); }, [loadLookups]);
+  useEffect(() => {
+    const handleNavBotCreated = (e: Event) => {
+      const detail = (e as CustomEvent<{ path?: string }>).detail;
+      if (detail?.path === "/smki/daftar-rekaman") {
+        loadData();
+      }
+    };
+    window.addEventListener("navbot:data-created", handleNavBotCreated);
+    return () => window.removeEventListener("navbot:data-created", handleNavBotCreated);
+  }, [loadData]);
   useEffect(() => {
     const timer = setTimeout(() => { loadData(); }, 300);
     return () => clearTimeout(timer);

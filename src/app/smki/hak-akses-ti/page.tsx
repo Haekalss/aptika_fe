@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Search, RotateCcw, AlertCircle, X } from "lucide-react";
 import toast from "react-hot-toast";
 import ServiceRouteGuard from "@/components/auth/ServiceRouteGuard";
+import { useAutoOpenCreateModal } from "@/hooks/useAutoOpenCreateModal";
 import { useAuthStore } from "@/store/useAuthStore";
 import HakAksesTiExportModal from "@/components/smki/HakAksesTiExportModal";
 import { HakAksesTiHeaderStats } from "@/components/smki/hak-akses-ti/HakAksesTiHeaderStats";
@@ -20,6 +21,7 @@ import {
 
 export default function HakAksesTiPage() {
   const router = useRouter();
+  useAutoOpenCreateModal(() => router.push("/smki/hak-akses-ti/tambah"));
   const { bidang } = useAuthStore();
 
   const [items, setItems] = useState<HakAksesTiItem[]>([]);

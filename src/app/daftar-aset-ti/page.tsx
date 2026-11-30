@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
+import { useSearchParams } from "next/navigation";
 import toast from "react-hot-toast";
 import ServiceRouteGuard from "@/components/auth/ServiceRouteGuard";
 import { useAuthStore } from "@/store/useAuthStore";
@@ -104,7 +105,14 @@ export default function DaftarAsetTiPage() {
   const [meta, setMeta] = useState<AssetPaginationMeta>(INITIAL_META);
   const [lookups, setLookups] = useState<DaftarAsetTiLookupData>(INITIAL_LOOKUPS);
 
+  const searchParams = useSearchParams();
   const [formModalOpen, setFormModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (searchParams.get("action") === "create") {
+      setFormModalOpen(true);
+    }
+  }, [searchParams]);
   const [editingAsset, setEditingAsset] = useState<DaftarAsetTiItem | null>(null);
   const [detailModalOpen, setDetailModalOpen] = useState(false);
   const [selectedDetailAsset, setSelectedDetailAsset] = useState<DaftarAsetTiItem | null>(null);

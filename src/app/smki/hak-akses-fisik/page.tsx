@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { useAutoOpenCreateModal } from "@/hooks/useAutoOpenCreateModal";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import toast from "react-hot-toast";
 import {
@@ -30,6 +31,7 @@ export default function HakAksesFisikPage() {
   const [page, setPage] = useState(1);
 
   const [isFormOpen, setIsFormOpen] = useState(false);
+  useAutoOpenCreateModal(() => setIsFormOpen(true));
   const [editingItem, setEditingItem] = useState<HakAksesFisikItem | null>(null);
   const [isExportOpen, setIsExportOpen] = useState(false);
   const [exportSingleId, setExportSingleId] = useState<number | null>(null);

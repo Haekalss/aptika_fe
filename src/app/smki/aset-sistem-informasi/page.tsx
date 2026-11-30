@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { useAutoOpenCreateModal } from "@/hooks/useAutoOpenCreateModal";
 import AsetSistemHeroBanner from "@/components/smki/aset-sistem-informasi/AsetSistemHeroBanner";
 import AsetSistemStatCards from "@/components/smki/aset-sistem-informasi/AsetSistemStatCards";
 import AsetSistemTable from "@/components/smki/aset-sistem-informasi/AsetSistemTable";
@@ -23,6 +24,7 @@ const INITIAL_FORM = {
 
 export default function AsetSistemInformasiPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
+  useAutoOpenCreateModal(() => setIsModalOpen(true));
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
 

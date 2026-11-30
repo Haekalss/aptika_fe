@@ -17,11 +17,13 @@ import {
   formatShortDate,
 } from "@/components/smki/berita-acara/useBeritaAcara";
 import ServiceRouteGuard from "@/components/auth/ServiceRouteGuard";
+import { useAutoOpenCreateModal } from "@/hooks/useAutoOpenCreateModal";
 import { useAuthStore } from "@/store/useAuthStore";
 
 export default function BeritaAcaraPenghancuranPage() {
   const { bidang } = useAuthStore();
   const ba = useBeritaAcara();
+  useAutoOpenCreateModal(() => ba.handleOpenCreateModal());
 
   return (
     <ServiceRouteGuard requiredService="SMKI">

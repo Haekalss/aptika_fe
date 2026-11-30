@@ -1,4 +1,5 @@
 import { NAV_KEYWORDS } from "./keywords";
+import { detectShortFormKey } from "./form-handlers";
 import { NAV_ROUTE_REGISTRY, NavRouteItem, UserRole } from "./route-registry";
 
 export interface NavMatchCandidate {
@@ -7,8 +8,10 @@ export interface NavMatchCandidate {
 }
 
 export interface NavMatchResult {
-  status: "matched" | "ambiguous" | "not_found";
+  status: "matched" | "short_form" | "ambiguous" | "chat" | "not_found";
   target?: NavRouteItem;
+  shortFormKey?: string;
+  reply?: string;
   suggestions: NavRouteItem[];
 }
 
@@ -18,7 +21,9 @@ const STOPWORDS = new Set([
   "ke",
   "halaman",
   "page",
+  "menu",
   "buka",
+  "membuka",
   "pergi",
   "cari",
   "tolong",
@@ -30,6 +35,15 @@ const STOPWORDS = new Set([
   "atau",
   "saya",
   "aku",
+  "hai",
+  "halo",
+  "hi",
+  "dong",
+  "ya",
+  "nih",
+  "bikin",
+  "gimana",
+  "caranya",
 ]);
 
 function normalizeText(text: string): string {
@@ -85,10 +99,11 @@ function scoreRoute(queryNorm: string, queryTokens: string[], route: NavRouteIte
   for (const kw of allKeywords) {
     const kwNorm = normalizeText(kw);
     if (queryNorm === kwNorm) return 0.98;
-    if (queryNorm.includes(kwNorm) && kwNorm.length >= 3) {
-      bestScore = Math.max(bestScore, 0.88);
-    } else if (kwNorm.includes(queryNorm) && queryNorm.length >= 3) {
-      bestScore = Math.max(bestScore, 0.82);
+    if (queryNorm.includes(kwNorm) && kwNorm.length >= 4) {
+      const lengthBonus = Math.min(kwNorm.length, 30) * 0.002;
+      bestScore = Math.max(bestScore, 0.9 + lengthBonus);
+    } else if (kwNorm.includes(queryNorm) && queryNorm.length >= 4) {
+      bestScore = Math.max(bestScore, 0.84);
     }
     bestScore = Math.max(bestScore, similarity(queryNorm, kwNorm) * 0.85);
   }
@@ -107,11 +122,11 @@ function scoreRoute(queryNorm: string, queryTokens: string[], route: NavRouteIte
           bestTokenSim = 1;
           break;
         }
-        if (tt.includes(qt) || qt.includes(tt)) {
+        if (tt.includes(qt) && qt.length >= 4 && qt.length / tt.length >= 0.75) {
           bestTokenSim = Math.max(bestTokenSim, 0.8);
         } else {
           const sim = similarity(qt, tt);
-          if (sim >= 0.75) bestTokenSim = Math.max(bestTokenSim, sim);
+          if (sim >= 0.8) bestTokenSim = Math.max(bestTokenSim, sim);
         }
       }
       tokenHits += bestTokenSim;
@@ -273,10 +288,99 @@ function matchSmkiGroup(queryNorm: string, role: UserRole): NavMatchResult | nul
   return null;
 }
 
+const AMBIGUOUS_REPLIES = [
+  "lau siape mpruy?",
+  "waduh, ketik yang jelas dong mau ke halaman mana 😅",
+  "bentar, itu bahasa planet mana ya? coba ketik nama menunya.",
+  "hmm, kurang paham nih. Coba ketik misalnya 'aset ti' atau 'nota dinas'.",
+];
+
+function getRandomAmbiguousReply(): string {
+  return AMBIGUOUS_REPLIES[Math.floor(Math.random() * AMBIGUOUS_REPLIES.length)];
+}
+
+function isGibberishOrAmbiguous(queryNorm: string): boolean {
+  if (/^(tes|test|testing|asdf|qwer|zxcv|wkwk|haha|hehe|apaan|gabut|bingung|hmm+|coba|cek)$/i.test(queryNorm)) {
+    return true;
+  }
+  // Huruf sama berulang 3x+ (misal "aaa", "wkwwkw")
+  if (/(.)\1{2,}/i.test(queryNorm)) {
+    return true;
+  }
+  // Kata acak dengan 4+ konsonan berturut-turut (misal "kdwakdoa")
+  if (/[bcdfghjklmnpqrstvwxyz]{4,}/i.test(queryNorm)) {
+    return true;
+  }
+  return false;
+}
+
+function matchSmallTalk(queryNorm: string, tokenCount: number): NavMatchResult | null {
+  // Jika kalimat panjang (> 3 kata inti), kemungkinan user sedang meminta navigasi, bukan sekadar menyapa
+  if (tokenCount > 2) return null;
+
+  if (/^(halo|hai|hello|hi|assalamualaikum|permisi|pagi|siang|sore|malam)\b/.test(queryNorm)) {
+    return {
+      status: "chat",
+      reply: "Halo! Ada yang bisa saya bantu? Ketik saja nama halaman atau form yang ingin Anda buka.",
+      suggestions: [],
+    };
+  }
+  if (/apa kabar|gimana kabar/.test(queryNorm)) {
+    return {
+      status: "chat",
+      reply: "Kabar baik! Saya selalu siap bantu mengarahkan Anda ke halaman atau form di Aptika Tools.",
+      suggestions: [],
+    };
+  }
+  if (/siapa kamu|kamu siapa|tentang bot/.test(queryNorm)) {
+    return {
+      status: "chat",
+      reply: "Saya Asisten Navigasi Aptika. Saya bisa membantu Anda melompat ke halaman tujuan atau langsung membuka form input data.",
+      suggestions: [],
+    };
+  }
+  if (/^(makasih|terima kasih|thanks|thank you|nuhun)/.test(queryNorm)) {
+    return {
+      status: "chat",
+      reply: "Sama-sama! Kabari lagi ya kalau butuh pindah ke halaman lain.",
+      suggestions: [],
+    };
+  }
+  if (/^(bantuan|help|tolong|cara pakai)/.test(queryNorm)) {
+    return {
+      status: "chat",
+      reply: "Cukup ketik tujuan Anda, misalnya: 'tambah aset', 'lapor insiden', 'nota dinas', atau 'buat spd'.",
+      suggestions: [],
+    };
+  }
+  if (/^(oke|ok|siap|sip|mantap|bagus)$/.test(queryNorm)) {
+    return {
+      status: "chat",
+      reply: "Siap! Silakan ketik halaman berikutnya jika masih ada yang ingin dibuka.",
+      suggestions: [],
+    };
+  }
+  return null;
+}
+
 export function matchNavigationIntent(query: string, role: UserRole): NavMatchResult {
   const queryNorm = normalizeText(query);
   if (!queryNorm) {
     return { status: "not_found", suggestions: [] };
+  }
+
+  if (isGibberishOrAmbiguous(queryNorm)) {
+    return {
+      status: "chat",
+      reply: getRandomAmbiguousReply(),
+      suggestions: [],
+    };
+  }
+
+  const queryTokens = tokenize(query);
+  const smallTalk = matchSmallTalk(queryNorm, queryTokens.length);
+  if (smallTalk) {
+    return smallTalk;
   }
 
   const dynamicMatch = matchDynamicRoute(queryNorm, role);
@@ -289,35 +393,45 @@ export function matchNavigationIntent(query: string, role: UserRole): NavMatchRe
     return groupMatch;
   }
 
-  const queryTokens = tokenize(query);
   const allowedRoutes = NAV_ROUTE_REGISTRY.filter((r) => r.allowedRoles.includes(role));
+  const hasAddIntent = /\b(tambah|buat|create|add|input|isi|catat|daftarkan|bikin)\b/i.test(query);
 
   const scored: NavMatchCandidate[] = allowedRoutes
-    .map((route) => ({
-      route,
-      score: scoreRoute(queryNorm, queryTokens, route),
-    }))
-    .filter((item) => item.score >= 0.45)
+    .map((route) => {
+      let score = scoreRoute(queryNorm, queryTokens, route);
+      const isCreateRoute = /\/(tambah|input|create)(\?|$)|action=create/.test(route.path);
+      if (hasAddIntent && isCreateRoute && score >= 0.65) {
+        score += 0.1;
+      } else if (!hasAddIntent && isCreateRoute) {
+        score -= 0.15;
+      }
+      return { route, score };
+    })
+    .filter((item) => item.score >= 0.72)
     .sort((a, b) => b.score - a.score);
 
   if (scored.length === 0) {
-    return { status: "not_found", suggestions: [] };
+    return {
+      status: "chat",
+      reply: getRandomAmbiguousReply(),
+      suggestions: [],
+    };
   }
 
-  const top = scored[0];
-  const second = scored[1];
-
-  // Auto-navigate jika skor tinggi dan unggul jelas dari kandidat kedua
-  if (top.score >= 0.8 && (!second || top.score - second.score >= 0.12)) {
+  const topRoute = scored[0].route;
+  const shortFormKey = detectShortFormKey(topRoute.path, query);
+  if (shortFormKey) {
     return {
-      status: "matched",
-      target: top.route,
+      status: "short_form",
+      target: topRoute,
+      shortFormKey,
       suggestions: [],
     };
   }
 
   return {
-    status: "ambiguous",
-    suggestions: scored.slice(0, 4).map((s) => s.route),
+    status: "matched",
+    target: topRoute,
+    suggestions: [],
   };
 }
