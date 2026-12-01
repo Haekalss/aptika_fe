@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
@@ -23,8 +23,7 @@ export default function SmkiPage() {
       (m) =>
         m.label.toLowerCase().includes(q) ||
         m.title.toLowerCase().includes(q) ||
-        m.desc.toLowerCase().includes(q) ||
-        (m.fr ?? "").toLowerCase().includes(q)
+        m.desc.toLowerCase().includes(q)
     );
   }, [q, searching]);
 
@@ -46,11 +45,6 @@ export default function SmkiPage() {
             <div className="w-12 h-12 rounded-2xl flex items-center justify-center bg-gradient-to-br from-violet-600 via-purple-600 to-indigo-600 shadow-lg shadow-violet-500/25 text-white group-hover:scale-110 group-hover:rotate-3 transition-transform duration-300">
               <Icon size={22} className="text-white" />
             </div>
-            {m.fr && (
-              <span className="text-[9px] font-extrabold tracking-wider text-violet-600 dark:text-violet-300 bg-violet-50 dark:bg-violet-950/60 border border-violet-200/70 dark:border-violet-800/60 rounded-md px-1.5 py-1">
-                {m.fr}
-              </span>
-            )}
           </div>
           <h3 className="mt-4 text-[15px] font-extrabold text-slate-900 dark:text-white group-hover:text-violet-600 dark:group-hover:text-violet-400 transition-colors leading-snug">
             {m.label}
