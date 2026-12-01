@@ -4,3 +4,4 @@ export * from './smkiOperasionalNotulen';
 export * from './smkiOperasionalRiskRegister';
 export * from './smkiOperasionalKerentananWeb';
 export * from './smkiOperasionalDaftarKriptografi';
+export * from './smkiOperasionalFr042';
