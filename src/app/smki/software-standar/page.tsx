@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { useAutoOpenCreateModal } from "@/hooks/useAutoOpenCreateModal";
 import { SoftwareStandarExportModal } from "@/components/smki/software-standar/SoftwareStandarExportModal";
 import { SoftwareStandarDeleteModal } from "@/components/smki/software-standar/SoftwareStandarDeleteModal";
 import { SoftwareStandarFormModal } from "@/components/smki/software-standar/SoftwareStandarFormModal";

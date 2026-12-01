@@ -6,6 +6,7 @@ import {
   ChevronLeft, ChevronRight, CheckCircle2, XCircle, Hourglass, Building2, ListChecks,
 } from "lucide-react";
 import toast from "react-hot-toast";
+import { useAutoOpenCreateModal } from "@/hooks/useAutoOpenCreateModal";
 import ServiceRouteGuard from "@/components/auth/ServiceRouteGuard";
 import { EvaluasiKepatuhanTable } from "@/components/smki/evaluasi-kepatuhan/EvaluasiKepatuhanTable";
 import { useAuthStore } from "@/store/useAuthStore";
@@ -38,6 +39,7 @@ export default function EvaluasiKepatuhanPage() {
   const [meta, setMeta] = useState({ current_page: 1, last_page: 1, per_page: 10, total: 0 });
 
   const [isFormOpen, setIsFormOpen] = useState(false);
+  useAutoOpenCreateModal(() => setIsFormOpen(true));
   const [selectedItem, setSelectedItem] = useState<EvaluasiKepatuhan | null>(null);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const [detailItem, setDetailItem] = useState<EvaluasiKepatuhan | null>(null);

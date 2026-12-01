@@ -5,6 +5,7 @@ import { PenyediaTable } from "@/components/smki/daftar-penyedia/PenyediaTable";
 import { PenyediaToolbar } from "@/components/smki/daftar-penyedia/PenyediaToolbar";
 import { PenyediaHeader } from "@/components/smki/daftar-penyedia/PenyediaHeader";
 import { useDaftarPenyedia } from "@/components/smki/daftar-penyedia/useDaftarPenyedia";
+import { useAutoOpenCreateModal } from "@/hooks/useAutoOpenCreateModal";
 import ServiceRouteGuard from "@/components/auth/ServiceRouteGuard";
 import { useAuthStore } from "@/store/useAuthStore";
 import ConfirmModal from "@/components/ui/ConfirmModal";
@@ -15,6 +16,7 @@ import PenyediaExportModal from "@/components/smki/PenyediaExportModal";
 export default function DaftarPenyediaPage() {
   const { bidang } = useAuthStore();
   const dp = useDaftarPenyedia();
+  useAutoOpenCreateModal(() => dp.setIsFormOpen(true));
 
   const beritaAcaraBadge = (status: string) => {
     const ok = status === "Tersedia";

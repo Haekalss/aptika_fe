@@ -21,6 +21,7 @@ import HardeningFormModal from "@/components/smki/hardening/HardeningFormModal";
 import HardeningTable from "@/components/smki/hardening/HardeningTable";
 import { renderPrintDocument } from "@/components/smki/hardening/hardeningHelpers";
 import { useFormulirHardening } from "@/components/smki/formulir-hardening/useFormulirHardening";
+import { useAutoOpenCreateModal } from "@/hooks/useAutoOpenCreateModal";
 
 export default function FormulirHardeningPage() {
   const { bidang } = useAuthStore();
@@ -67,6 +68,7 @@ export default function FormulirHardeningPage() {
     downloadDocx,
     triggerPrint,
   } = useFormulirHardening();
+  useAutoOpenCreateModal(() => openCreate());
 
   const [isExportDropdownOpen, setIsExportDropdownOpen] = useState(false);
   const exportDropdownRef = useRef<HTMLDivElement>(null);
