@@ -525,6 +525,14 @@ export const NAV_ROUTE_REGISTRY: NavRouteItem[] = [
     keywords: ["kerentanan web", "checklist kerentanan", "owasp", "xss", "sql injection", "csrf"],
   },
   {
+    path: "/smki/daftar-kriptografi",
+    title: "SMKI - Daftar Kriptografi",
+    description: "Inventarisasi enkripsi, key management, dan pemegang kunci",
+    category: "SMKI",
+    allowedRoles: ["user", "admin"],
+    keywords: ["daftar kriptografi", "kriptografi", "enkripsi", "key management"],
+  },
+  {
     path: "/smki/hak-akses-fisik",
     title: "SMKI - Hak Akses Fisik",
     description: "Kontrol hak akses fisik ruang server/kantor",
