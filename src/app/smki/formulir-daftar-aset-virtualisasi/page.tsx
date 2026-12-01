@@ -3,6 +3,7 @@
 import ServiceRouteGuard from "@/components/auth/ServiceRouteGuard";
 import VirtualisasiDashboard from "@/components/smki/virtualisasi/VirtualisasiDashboard";
 import VirtualisasiFormView from "@/components/smki/virtualisasi/VirtualisasiFormView";
+import { useAutoOpenCreateModal } from "@/hooks/useAutoOpenCreateModal";
 import {
   VirtualisasiDocumentView,
   VirtualisasiExportModal,
@@ -40,6 +41,7 @@ export default function FormulirDaftarAsetVirtualisasiPage() {
     openForm,
     exportDocx,
   } = useVirtualisasiPageState();
+  useAutoOpenCreateModal(() => startNewForm());
 
   return (
     <ServiceRouteGuard requiredService="SMKI">

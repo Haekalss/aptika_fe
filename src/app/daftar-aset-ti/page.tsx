@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
+import { useAutoOpenCreateModal } from "@/hooks/useAutoOpenCreateModal";
 import toast from "react-hot-toast";
 import ServiceRouteGuard from "@/components/auth/ServiceRouteGuard";
 import { useAuthStore } from "@/store/useAuthStore";
@@ -105,6 +106,8 @@ export default function DaftarAsetTiPage() {
   const [lookups, setLookups] = useState<DaftarAsetTiLookupData>(INITIAL_LOOKUPS);
 
   const [formModalOpen, setFormModalOpen] = useState(false);
+
+  useAutoOpenCreateModal(() => setFormModalOpen(true));
   const [editingAsset, setEditingAsset] = useState<DaftarAsetTiItem | null>(null);
   const [detailModalOpen, setDetailModalOpen] = useState(false);
   const [selectedDetailAsset, setSelectedDetailAsset] = useState<DaftarAsetTiItem | null>(null);

@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { Plus, Search, FileSpreadsheet, Grid } from "lucide-react";
+import { useAutoOpenCreateModal } from "@/hooks/useAutoOpenCreateModal";
 import ServiceRouteGuard from "@/components/auth/ServiceRouteGuard";
 import {
   SmkiFr002RisikoItem,
@@ -69,6 +70,7 @@ function RiskRegister() {
 
   // Modals state
   const [isRiskModalOpen, setIsRiskModalOpen] = useState(false);
+  useAutoOpenCreateModal(() => setIsRiskModalOpen(true));
   const [editItem, setEditItem] = useState<SmkiFr002RisikoItem | null>(null);
   const [isMatrixOpen, setIsMatrixOpen] = useState(false);
   const [isHeaderOpen, setIsHeaderOpen] = useState(false);

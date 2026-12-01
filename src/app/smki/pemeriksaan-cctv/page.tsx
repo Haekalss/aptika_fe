@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { Plus, Search, RotateCcw } from "lucide-react";
 import toast from "react-hot-toast";
+import { useAutoOpenCreateModal } from "@/hooks/useAutoOpenCreateModal";
 import ServiceRouteGuard from "@/components/auth/ServiceRouteGuard";
 import { useAuthStore } from "@/store/useAuthStore";
 import ConfirmModal from "@/components/ui/ConfirmModal";
@@ -38,6 +39,7 @@ export default function PemeriksaanCctvPage() {
   const [meta, setMeta] = useState({ current_page: 1, last_page: 1, per_page: 10, total: 0 });
 
   const [isFormOpen, setIsFormOpen] = useState(false);
+  useAutoOpenCreateModal(() => setIsFormOpen(true));
   const [selectedItem, setSelectedItem] = useState<PemeriksaanCctv | null>(null);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const [detailItem, setDetailItem] = useState<PemeriksaanCctv | null>(null);
