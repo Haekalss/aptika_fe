@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronDown, ChevronUp, ShieldCheck } from "lucide-react";
 import { runGuardedNavigation } from "@/utils/guardedNavigation";
@@ -77,11 +78,15 @@ export default function SmkiSidebar({ pathname }: { pathname: string }) {
                       (item.path === "/daftar-aset-ti" && isDaftarAsetAlias);
 
                 return (
-                  <button
+                  <Link
                     key={item.path}
-                    type="button"
-                    suppressHydrationWarning
-                    onClick={() => runGuardedNavigation(() => router.push(item.path))}
+                    href={item.path}
+                    prefetch={true}
+                    onMouseEnter={() => router.prefetch(item.path)}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      runGuardedNavigation(() => router.push(item.path));
+                    }}
                     className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-[12.5px] transition-all ${
                       isActive
                         ? "bg-violet-50/90 dark:bg-violet-950/60 text-violet-600 dark:text-violet-400 font-bold border border-violet-200/80 dark:border-violet-900/60 shadow-2xs"
@@ -98,7 +103,7 @@ export default function SmkiSidebar({ pathname }: { pathname: string }) {
                       <Icon size={14} />
                     </span>
                     <span className="truncate">{item.label}</span>
-                  </button>
+                  </Link>
                 );
               })}
             </div>
