@@ -74,6 +74,7 @@ export const NAV_KEYWORDS: Record<string, string[]> = {
   "/smki/capacity-planning/network": ["capacity planning network", "kapasitas network", "kapasitas jaringan"],
   "/smki/capacity-planning/export": ["export capacity planning", "ekspor kapasitas"],
   "/smki/formulir-hardening": ["hardening", "formulir hardening"],
+  "/smki/kerentanan-web": ["kerentanan web", "checklist kerentanan", "xss", "sql injection"],
   "/smki/komunikasi": ["komunikasi smki", "matriks komunikasi"],
   "/smki/komunikasi/pratinjau": ["pratinjau komunikasi", "preview komunikasi"],
   "/smki/pemantauan-konfigurasi": ["pemantauan konfigurasi", "fr048"],
