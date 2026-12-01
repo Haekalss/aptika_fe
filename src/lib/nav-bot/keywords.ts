@@ -76,6 +76,7 @@ export const NAV_KEYWORDS: Record<string, string[]> = {
   "/smki/formulir-hardening": ["hardening", "formulir hardening"],
   "/smki/kerentanan-web": ["kerentanan web", "checklist kerentanan", "xss", "sql injection"],
   "/smki/daftar-kriptografi": ["kriptografi", "daftar kriptografi", "enkripsi", "sha-256"],
+  "/smki/rekomendasi-keamanan": ["fr042", "fr-042", "rekomendasi keamanan", "minimum keamanan"],
   "/smki/komunikasi": ["komunikasi smki", "matriks komunikasi"],
   "/smki/komunikasi/pratinjau": ["pratinjau komunikasi", "preview komunikasi"],
   "/smki/pemantauan-konfigurasi": ["pemantauan konfigurasi", "fr048"],

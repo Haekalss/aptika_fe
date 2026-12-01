@@ -533,6 +533,14 @@ export const NAV_ROUTE_REGISTRY: NavRouteItem[] = [
     keywords: ["daftar kriptografi", "kriptografi", "enkripsi", "key management"],
   },
   {
+    path: "/smki/rekomendasi-keamanan",
+    title: "SMKI - Rekomendasi Keamanan (FR-042)",
+    description: "Evaluasi 74 item rekomendasi minimum keamanan aplikasi",
+    category: "SMKI",
+    allowedRoles: ["user", "admin"],
+    keywords: ["fr042", "fr-042", "rekomendasi keamanan", "minimum keamanan"],
+  },
+  {
     path: "/smki/hak-akses-fisik",
     title: "SMKI - Hak Akses Fisik",
     description: "Kontrol hak akses fisik ruang server/kantor",
