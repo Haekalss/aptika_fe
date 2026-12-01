@@ -519,6 +519,14 @@ export const NAV_ROUTE_REGISTRY: NavRouteItem[] = [
     keywords: ["hardening", "formulir hardening", "keamanan server"],
   },
   {
+    path: "/smki/kerentanan-web",
+    title: "SMKI - Checklist Kerentanan Web",
+    description: "Checklist penilaian kerentanan keamanan aplikasi web",
+    category: "SMKI",
+    allowedRoles: ["user", "admin"],
+    keywords: ["kerentanan web", "checklist kerentanan", "owasp", "xss", "sql injection", "csrf"],
+  },
+  {
     path: "/smki/hak-akses-fisik",
     title: "SMKI - Hak Akses Fisik",
     description: "Kontrol hak akses fisik ruang server/kantor",
