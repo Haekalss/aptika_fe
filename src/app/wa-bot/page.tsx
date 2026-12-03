@@ -35,6 +35,7 @@ import {
   Check,
   Clock,
   MapPin,
+  RefreshCw,
 } from "lucide-react";
 
 interface LogItem {
@@ -101,8 +102,6 @@ function getCurrentMonthIndo() {
 }
 
 const BROADCAST_TEMPLATES: Record<string, string> = {
-  agenda:
-    "Agenda Bidang Aptika \nKamis, 19 November 2026\n\n1.\tPk. 09.00 - Selesai\nRapat Koordinasi Tim Aptika\nLokasi : RR Bidang Aptika\n(Tim Layanan dan Tim Pengelolaan)\n\n2.\t\n\n#Aptika, Maju Kolaborasi Hebat 💪",
   pengumuman:
     "*PENGUMUMAN BIDANG APTIKA*\nDiberitahukan kepada seluruh pegawai dan peserta magang bahwa...",
   rapat:
@@ -133,6 +132,8 @@ export default function WaBotDashboardPage() {
   const [botUser, setBotUser] = useState<{ id?: string; name?: string } | null>(null);
   const [logs, setLogs] = useState<LogItem[]>([]);
   const [groups, setGroups] = useState<GroupItem[]>([]);
+  const [loadingGroups, setLoadingGroups] = useState<boolean>(false);
+  const groupsFetchedRef = useRef<boolean>(false);
   const [aiEnabled, setAiEnabled] = useState<boolean>(true);
   const [aiTone, setAiTone] = useState<"ramah" | "formal">("ramah");
   const [savingAi, setSavingAi] = useState<boolean>(false);
@@ -238,6 +239,25 @@ export default function WaBotDashboardPage() {
     return `Agenda Bidang Aptika \n${dateText}\n\n${body}\n\n${sortedAgendas.length + 1}.\t\n\n#Aptika, Maju Kolaborasi Hebat 💪`;
   }, [sortedAgendas, customDateLabel]);
 
+  const fetchGroups = async () => {
+    setLoadingGroups(true);
+    try {
+      const resGroups = await fetch(`${BOT_API}/groups`);
+      const dataGroups = await resGroups.json();
+      if (dataGroups.success && Array.isArray(dataGroups.groups)) {
+        setGroups(dataGroups.groups);
+        setSelectedGroupJid((prev) => {
+          if (!prev && dataGroups.groups.length > 0) return dataGroups.groups[0].id;
+          return prev;
+        });
+      }
+    } catch {
+      // Abaikan jika gagal sementara
+    } finally {
+      setLoadingGroups(false);
+    }
+  };
+
   const fetchAllData = async () => {
     try {
       const resStatus = await fetch(`${BOT_API}/status`);
@@ -255,18 +275,6 @@ export default function WaBotDashboardPage() {
       ]);
       if (resAuto?.automations) setAutomations(resAuto.automations);
       if (resAgendas?.agendas) setAgendas(resAgendas.agendas);
-
-      if (dataStatus.status === "connected") {
-        const resGroups = await fetch(`${BOT_API}/groups`);
-        const dataGroups = await resGroups.json();
-        if (dataGroups.success && Array.isArray(dataGroups.groups)) {
-          setGroups(dataGroups.groups);
-          setSelectedGroupJid((prev) => {
-            if (!prev && dataGroups.groups.length > 0) return dataGroups.groups[0].id;
-            return prev;
-          });
-        }
-      }
     } catch {
       setStatus("offline");
     }
@@ -277,6 +285,16 @@ export default function WaBotDashboardPage() {
     const interval = setInterval(fetchAllData, 4000);
     return () => clearInterval(interval);
   }, []);
+
+  // Ambil daftar grup sekali saja saat status berubah jadi connected (aman dari rate-limit WA)
+  useEffect(() => {
+    if (status === "connected" && !groupsFetchedRef.current) {
+      groupsFetchedRef.current = true;
+      fetchGroups();
+    } else if (status !== "connected") {
+      groupsFetchedRef.current = false;
+    }
+  }, [status]);
 
   useEffect(() => {
     if (chatHistory.length > 1 || loadingChat) {
@@ -1050,14 +1068,25 @@ export default function WaBotDashboardPage() {
                         type="text"
                         value={customDateLabel}
                         onChange={(e) => setCustomDateLabel(e.target.value)}
-                        placeholder="Contoh: Rabu, 18 November 2026"
+                        placeholder="Contoh: Kamis, 3 Desember 2026"
                         className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold focus:border-emerald-500 focus:outline-none"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-500 mb-1">
-                        Grup WhatsApp Tujuan
-                      </label>
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="block text-[11px] font-bold text-slate-500">
+                          Grup WhatsApp Tujuan
+                        </label>
+                        <button
+                          type="button"
+                          onClick={fetchGroups}
+                          disabled={loadingGroups || status !== "connected"}
+                          className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-600 hover:text-emerald-700 disabled:opacity-50"
+                        >
+                          <RefreshCw size={10} className={loadingGroups ? "animate-spin" : ""} />
+                          {loadingGroups ? "Memuat..." : "Refresh"}
+                        </button>
+                      </div>
                       <div className="flex gap-2">
                         <select
                           value={selectedGroupJid}
@@ -1359,7 +1388,18 @@ export default function WaBotDashboardPage() {
 
                       {sendMode === "group" ? (
                         <div>
-                          <label className="block text-xs font-bold text-slate-700 mb-1">Pilih Grup Target</label>
+                          <div className="flex items-center justify-between mb-1">
+                            <label className="block text-xs font-bold text-slate-700">Pilih Grup Target</label>
+                            <button
+                              type="button"
+                              onClick={fetchGroups}
+                              disabled={loadingGroups || status !== "connected"}
+                              className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600 hover:text-emerald-700 disabled:opacity-50"
+                            >
+                              <RefreshCw size={11} className={loadingGroups ? "animate-spin" : ""} />
+                              {loadingGroups ? "Memuat..." : "Refresh Grup"}
+                            </button>
+                          </div>
                           <div className="relative">
                             <select
                               value={selectedGroupJid}
