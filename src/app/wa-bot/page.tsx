@@ -81,42 +81,24 @@ type MenuKey =
   | "scheduling"
   | "log";
 
-const CHAT_CATEGORIES = [
-  {
-    id: "magang",
-    label: "Data Magang",
-    icon: Users,
-    prompts: [
-      { label: "Info Magang", query: "info magang" },
-      { label: "Magang November", query: "magang november" },
-    ],
-  },
-  {
-    id: "aset",
-    label: "Aset & Inventaris TI",
-    icon: Laptop,
-    prompts: [{ label: "Daftar Aset TI", query: "daftar aset" }],
-  },
-  {
-    id: "pegawai",
-    label: "Data Pegawai",
-    icon: BarChart3,
-    prompts: [{ label: "Info Pegawai", query: "info pegawai" }],
-  },
-  {
-    id: "agenda",
-    label: "Agenda & Perintah",
-    icon: Calendar,
-    prompts: [
-      { label: "Cek Agenda Hari Ini", query: "agenda hari ini" },
-      {
-        label: "Tes /tambahagenda",
-        query:
-          "/tambahagenda 10.00 - 11.30 WIB | Desk Kuesioner Aplikasi Layanan PD | RR Bidang Aptika | Tim Layanan dan Tim Pengelolaan",
-      },
-    ],
-  },
+const DAFTAR_BULAN = [
+  "Januari",
+  "Februari",
+  "Maret",
+  "April",
+  "Mei",
+  "Juni",
+  "Juli",
+  "Agustus",
+  "September",
+  "Oktober",
+  "November",
+  "Desember",
 ];
+
+function getCurrentMonthIndo() {
+  return DAFTAR_BULAN[new Date().getMonth()] || "Desember";
+}
 
 const BROADCAST_TEMPLATES: Record<string, string> = {
   agenda:
@@ -193,6 +175,46 @@ export default function WaBotDashboardPage() {
   const chatContainerRef = useRef<HTMLDivElement>(null);
 
   const BOT_API = process.env.NEXT_PUBLIC_WA_BOT_URL || "http://localhost:3005/api/wa";
+
+  const chatCategories = useMemo(() => {
+    const bulanIni = getCurrentMonthIndo();
+    return [
+      {
+        id: "magang",
+        label: "Data Magang",
+        icon: Users,
+        prompts: [
+          { label: "Info Magang", query: "info magang" },
+          { label: `Magang ${bulanIni}`, query: `magang ${bulanIni.toLowerCase()}` },
+        ],
+      },
+      {
+        id: "aset",
+        label: "Aset & Inventaris TI",
+        icon: Laptop,
+        prompts: [{ label: "Daftar Aset TI", query: "daftar aset" }],
+      },
+      {
+        id: "pegawai",
+        label: "Data Pegawai",
+        icon: BarChart3,
+        prompts: [{ label: "Info Pegawai", query: "info pegawai" }],
+      },
+      {
+        id: "agenda",
+        label: "Agenda & Perintah",
+        icon: Calendar,
+        prompts: [
+          { label: "Cek Agenda Hari Ini", query: "agenda hari ini" },
+          {
+            label: "Tes /tambahagenda",
+            query:
+              "/tambahagenda 10.00 - 11.30 WIB | Desk Kuesioner Aplikasi Layanan PD | RR Bidang Aptika | Tim Layanan dan Tim Pengelolaan",
+          },
+        ],
+      },
+    ];
+  }, []);
 
   // Urutkan agenda berdasarkan jam dan susun Live Preview Format Resmi Bidang Aptika
   const sortedAgendas = useMemo(() => {
@@ -460,7 +482,7 @@ export default function WaBotDashboardPage() {
   };
 
   const activeCategoryObj =
-    CHAT_CATEGORIES.find((c) => c.id === selectedCategory) || CHAT_CATEGORIES[0];
+    chatCategories.find((c) => c.id === selectedCategory) || chatCategories[0];
 
   const sidebarMenus: { key: MenuKey; label: string; icon: React.ElementType; section?: string }[] = [
     { key: "ringkasan", label: "Ringkasan WA Bot", icon: LayoutDashboard },
@@ -1171,7 +1193,7 @@ export default function WaBotDashboardPage() {
                       <Tag size={12} /> Kategori Chat
                     </div>
                     <div className="flex flex-wrap gap-1.5">
-                      {CHAT_CATEGORIES.map((cat) => {
+                      {chatCategories.map((cat) => {
                         const Icon = cat.icon;
                         const isActive = selectedCategory === cat.id;
                         return (
@@ -1191,7 +1213,7 @@ export default function WaBotDashboardPage() {
                       })}
                     </div>
 
-                    <div className="flex flex-wrap gap-1.5 pt-0.5">
+                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                       {activeCategoryObj.prompts.map((item, idx) => (
                         <button
                           key={idx}
@@ -1203,6 +1225,27 @@ export default function WaBotDashboardPage() {
                           + {item.label}
                         </button>
                       ))}
+
+                      {selectedCategory === "magang" && (
+                        <select
+                          defaultValue=""
+                          disabled={loadingChat}
+                          onChange={(e) => {
+                            if (e.target.value) {
+                              sendQueryToBot(`magang ${e.target.value.toLowerCase()}`);
+                              e.target.value = "";
+                            }
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-white hover:bg-emerald-50 text-emerald-700 text-[11px] font-bold border border-emerald-200/70 focus:border-emerald-500 focus:outline-none cursor-pointer transition"
+                        >
+                          <option value="">+ Pilih Bulan Magang...</option>
+                          {DAFTAR_BULAN.map((bulan) => (
+                            <option key={bulan} value={bulan}>
+                              Magang {bulan}
+                            </option>
+                          ))}
+                        </select>
+                      )}
                     </div>
                   </div>
 
