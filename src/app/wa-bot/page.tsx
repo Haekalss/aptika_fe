@@ -35,6 +35,7 @@ import {
   Check,
   Clock,
   MapPin,
+  RefreshCw,
 } from "lucide-react";
 
 interface LogItem {
@@ -81,46 +82,26 @@ type MenuKey =
   | "scheduling"
   | "log";
 
-const CHAT_CATEGORIES = [
-  {
-    id: "magang",
-    label: "Data Magang",
-    icon: Users,
-    prompts: [
-      { label: "Info Magang", query: "info magang" },
-      { label: "Magang November", query: "magang november" },
-    ],
-  },
-  {
-    id: "aset",
-    label: "Aset & Inventaris TI",
-    icon: Laptop,
-    prompts: [{ label: "Daftar Aset TI", query: "daftar aset" }],
-  },
-  {
-    id: "pegawai",
-    label: "Data Pegawai",
-    icon: BarChart3,
-    prompts: [{ label: "Info Pegawai", query: "info pegawai" }],
-  },
-  {
-    id: "agenda",
-    label: "Agenda & Perintah",
-    icon: Calendar,
-    prompts: [
-      { label: "Cek Agenda Hari Ini", query: "agenda hari ini" },
-      {
-        label: "Tes /tambahagenda",
-        query:
-          "/tambahagenda 10.00 - 11.30 WIB | Desk Kuesioner Aplikasi Layanan PD | RR Bidang Aptika | Tim Layanan dan Tim Pengelolaan",
-      },
-    ],
-  },
+const DAFTAR_BULAN = [
+  "Januari",
+  "Februari",
+  "Maret",
+  "April",
+  "Mei",
+  "Juni",
+  "Juli",
+  "Agustus",
+  "September",
+  "Oktober",
+  "November",
+  "Desember",
 ];
 
+function getCurrentMonthIndo() {
+  return DAFTAR_BULAN[new Date().getMonth()] || "Desember";
+}
+
 const BROADCAST_TEMPLATES: Record<string, string> = {
-  agenda:
-    "Agenda Bidang Aptika \nKamis, 19 November 2026\n\n1.\tPk. 09.00 - Selesai\nRapat Koordinasi Tim Aptika\nLokasi : RR Bidang Aptika\n(Tim Layanan dan Tim Pengelolaan)\n\n2.\t\n\n#Aptika, Maju Kolaborasi Hebat 💪",
   pengumuman:
     "*PENGUMUMAN BIDANG APTIKA*\nDiberitahukan kepada seluruh pegawai dan peserta magang bahwa...",
   rapat:
@@ -151,6 +132,8 @@ export default function WaBotDashboardPage() {
   const [botUser, setBotUser] = useState<{ id?: string; name?: string } | null>(null);
   const [logs, setLogs] = useState<LogItem[]>([]);
   const [groups, setGroups] = useState<GroupItem[]>([]);
+  const [loadingGroups, setLoadingGroups] = useState<boolean>(false);
+  const groupsFetchedRef = useRef<boolean>(false);
   const [aiEnabled, setAiEnabled] = useState<boolean>(true);
   const [aiTone, setAiTone] = useState<"ramah" | "formal">("ramah");
   const [savingAi, setSavingAi] = useState<boolean>(false);
@@ -194,6 +177,46 @@ export default function WaBotDashboardPage() {
 
   const BOT_API = process.env.NEXT_PUBLIC_WA_BOT_URL || "http://localhost:3005/api/wa";
 
+  const chatCategories = useMemo(() => {
+    const bulanIni = getCurrentMonthIndo();
+    return [
+      {
+        id: "magang",
+        label: "Data Magang",
+        icon: Users,
+        prompts: [
+          { label: "Info Magang", query: "info magang" },
+          { label: `Magang ${bulanIni}`, query: `magang ${bulanIni.toLowerCase()}` },
+        ],
+      },
+      {
+        id: "aset",
+        label: "Aset & Inventaris TI",
+        icon: Laptop,
+        prompts: [{ label: "Daftar Aset TI", query: "daftar aset" }],
+      },
+      {
+        id: "pegawai",
+        label: "Data Pegawai",
+        icon: BarChart3,
+        prompts: [{ label: "Info Pegawai", query: "info pegawai" }],
+      },
+      {
+        id: "agenda",
+        label: "Agenda & Perintah",
+        icon: Calendar,
+        prompts: [
+          { label: "Cek Agenda Hari Ini", query: "agenda hari ini" },
+          {
+            label: "Tes /tambahagenda",
+            query:
+              "/tambahagenda 10.00 - 11.30 WIB | Desk Kuesioner Aplikasi Layanan PD | RR Bidang Aptika | Tim Layanan dan Tim Pengelolaan",
+          },
+        ],
+      },
+    ];
+  }, []);
+
   // Urutkan agenda berdasarkan jam dan susun Live Preview Format Resmi Bidang Aptika
   const sortedAgendas = useMemo(() => {
     return [...agendas].sort((a, b) => extractStartMinutes(a.waktu) - extractStartMinutes(b.waktu));
@@ -216,6 +239,25 @@ export default function WaBotDashboardPage() {
     return `Agenda Bidang Aptika \n${dateText}\n\n${body}\n\n${sortedAgendas.length + 1}.\t\n\n#Aptika, Maju Kolaborasi Hebat 💪`;
   }, [sortedAgendas, customDateLabel]);
 
+  const fetchGroups = async () => {
+    setLoadingGroups(true);
+    try {
+      const resGroups = await fetch(`${BOT_API}/groups`);
+      const dataGroups = await resGroups.json();
+      if (dataGroups.success && Array.isArray(dataGroups.groups)) {
+        setGroups(dataGroups.groups);
+        setSelectedGroupJid((prev) => {
+          if (!prev && dataGroups.groups.length > 0) return dataGroups.groups[0].id;
+          return prev;
+        });
+      }
+    } catch {
+      // Abaikan jika gagal sementara
+    } finally {
+      setLoadingGroups(false);
+    }
+  };
+
   const fetchAllData = async () => {
     try {
       const resStatus = await fetch(`${BOT_API}/status`);
@@ -233,18 +275,6 @@ export default function WaBotDashboardPage() {
       ]);
       if (resAuto?.automations) setAutomations(resAuto.automations);
       if (resAgendas?.agendas) setAgendas(resAgendas.agendas);
-
-      if (dataStatus.status === "connected") {
-        const resGroups = await fetch(`${BOT_API}/groups`);
-        const dataGroups = await resGroups.json();
-        if (dataGroups.success && Array.isArray(dataGroups.groups)) {
-          setGroups(dataGroups.groups);
-          setSelectedGroupJid((prev) => {
-            if (!prev && dataGroups.groups.length > 0) return dataGroups.groups[0].id;
-            return prev;
-          });
-        }
-      }
     } catch {
       setStatus("offline");
     }
@@ -255,6 +285,16 @@ export default function WaBotDashboardPage() {
     const interval = setInterval(fetchAllData, 4000);
     return () => clearInterval(interval);
   }, []);
+
+  // Ambil daftar grup sekali saja saat status berubah jadi connected (aman dari rate-limit WA)
+  useEffect(() => {
+    if (status === "connected" && !groupsFetchedRef.current) {
+      groupsFetchedRef.current = true;
+      fetchGroups();
+    } else if (status !== "connected") {
+      groupsFetchedRef.current = false;
+    }
+  }, [status]);
 
   useEffect(() => {
     if (chatHistory.length > 1 || loadingChat) {
@@ -460,7 +500,7 @@ export default function WaBotDashboardPage() {
   };
 
   const activeCategoryObj =
-    CHAT_CATEGORIES.find((c) => c.id === selectedCategory) || CHAT_CATEGORIES[0];
+    chatCategories.find((c) => c.id === selectedCategory) || chatCategories[0];
 
   const sidebarMenus: { key: MenuKey; label: string; icon: React.ElementType; section?: string }[] = [
     { key: "ringkasan", label: "Ringkasan WA Bot", icon: LayoutDashboard },
@@ -1028,14 +1068,25 @@ export default function WaBotDashboardPage() {
                         type="text"
                         value={customDateLabel}
                         onChange={(e) => setCustomDateLabel(e.target.value)}
-                        placeholder="Contoh: Rabu, 18 November 2026"
+                        placeholder="Contoh: Kamis, 3 Desember 2026"
                         className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold focus:border-emerald-500 focus:outline-none"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-500 mb-1">
-                        Grup WhatsApp Tujuan
-                      </label>
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="block text-[11px] font-bold text-slate-500">
+                          Grup WhatsApp Tujuan
+                        </label>
+                        <button
+                          type="button"
+                          onClick={fetchGroups}
+                          disabled={loadingGroups || status !== "connected"}
+                          className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-600 hover:text-emerald-700 disabled:opacity-50"
+                        >
+                          <RefreshCw size={10} className={loadingGroups ? "animate-spin" : ""} />
+                          {loadingGroups ? "Memuat..." : "Refresh"}
+                        </button>
+                      </div>
                       <div className="flex gap-2">
                         <select
                           value={selectedGroupJid}
@@ -1171,7 +1222,7 @@ export default function WaBotDashboardPage() {
                       <Tag size={12} /> Kategori Chat
                     </div>
                     <div className="flex flex-wrap gap-1.5">
-                      {CHAT_CATEGORIES.map((cat) => {
+                      {chatCategories.map((cat) => {
                         const Icon = cat.icon;
                         const isActive = selectedCategory === cat.id;
                         return (
@@ -1191,7 +1242,7 @@ export default function WaBotDashboardPage() {
                       })}
                     </div>
 
-                    <div className="flex flex-wrap gap-1.5 pt-0.5">
+                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                       {activeCategoryObj.prompts.map((item, idx) => (
                         <button
                           key={idx}
@@ -1203,6 +1254,27 @@ export default function WaBotDashboardPage() {
                           + {item.label}
                         </button>
                       ))}
+
+                      {selectedCategory === "magang" && (
+                        <select
+                          defaultValue=""
+                          disabled={loadingChat}
+                          onChange={(e) => {
+                            if (e.target.value) {
+                              sendQueryToBot(`magang ${e.target.value.toLowerCase()}`);
+                              e.target.value = "";
+                            }
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-white hover:bg-emerald-50 text-emerald-700 text-[11px] font-bold border border-emerald-200/70 focus:border-emerald-500 focus:outline-none cursor-pointer transition"
+                        >
+                          <option value="">+ Pilih Bulan Magang...</option>
+                          {DAFTAR_BULAN.map((bulan) => (
+                            <option key={bulan} value={bulan}>
+                              Magang {bulan}
+                            </option>
+                          ))}
+                        </select>
+                      )}
                     </div>
                   </div>
 
@@ -1316,7 +1388,18 @@ export default function WaBotDashboardPage() {
 
                       {sendMode === "group" ? (
                         <div>
-                          <label className="block text-xs font-bold text-slate-700 mb-1">Pilih Grup Target</label>
+                          <div className="flex items-center justify-between mb-1">
+                            <label className="block text-xs font-bold text-slate-700">Pilih Grup Target</label>
+                            <button
+                              type="button"
+                              onClick={fetchGroups}
+                              disabled={loadingGroups || status !== "connected"}
+                              className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600 hover:text-emerald-700 disabled:opacity-50"
+                            >
+                              <RefreshCw size={11} className={loadingGroups ? "animate-spin" : ""} />
+                              {loadingGroups ? "Memuat..." : "Refresh Grup"}
+                            </button>
+                          </div>
                           <div className="relative">
                             <select
                               value={selectedGroupJid}
