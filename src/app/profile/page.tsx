@@ -9,6 +9,17 @@ import { getProfile, updateProfile, updatePassword } from "@/services/api";
 import { useTaskStore } from "@/store/useTaskStore";
 import { User, Mail, Briefcase, Phone, Save, RotateCcw, CheckCircle, Shield, Camera, Trash2, Upload, KeyRound, Lock, Eye, EyeOff } from "lucide-react";
 
+function readLocalStorageUser(): any {
+  if (typeof window === "undefined") return null;
+  const uStr = localStorage.getItem("user");
+  if (!uStr) return null;
+  try {
+    return JSON.parse(uStr);
+  } catch {
+    return null;
+  }
+}
+
 export default function ProfilePage() {
   const { currentUser, setCurrentUser, loadCurrentUser } = useTaskStore();
 
@@ -44,22 +55,13 @@ export default function ProfilePage() {
     loadCurrentUser();
 
     // 1. Immediately read user from localStorage or Zustand store for instant render
-    if (typeof window !== "undefined") {
-      const uStr = localStorage.getItem("user");
-      if (uStr) {
-        try {
-          const user = JSON.parse(uStr);
-          if (user) {
-            setName(user.name || "");
-            setEmail(user.email || "");
-            setPosition(user.position || user.jabatan || "");
-            setPhone(user.phone || user.no_telp || "");
-            setLoading(false);
-          }
-        } catch (e) {
-          console.error("Error parsing stored user:", e);
-        }
-      }
+    const cachedUser = readLocalStorageUser();
+    if (cachedUser) {
+      setName(cachedUser.name || "");
+      setEmail(cachedUser.email || "");
+      setPosition(cachedUser.position || cachedUser.jabatan || "");
+      setPhone(cachedUser.phone || cachedUser.no_telp || "");
+      setLoading(false);
     }
 
     // 2. Fetch latest data from backend in background

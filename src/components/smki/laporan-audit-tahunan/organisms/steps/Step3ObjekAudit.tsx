@@ -177,10 +177,9 @@ export const Step3ObjekAudit: React.FC<Step3Props> = memo(({
                 <select
                   value={newObjekUnit}
                   onChange={(e) => {
-                    setNewObjekUnit(e.target.value);
-                    if (!newObjekNama) {
-                      setNewObjekNama(`Audit SMKI ${e.target.value}`);
-                    }
+                    const val = e.target.value;
+                    setNewObjekUnit(val);
+                    !newObjekNama && setNewObjekNama(`Audit SMKI ${val}`);
                   }}
                   className="w-full text-xs bg-white border border-slate-300 rounded-lg px-3 py-2 outline-none"
                 >

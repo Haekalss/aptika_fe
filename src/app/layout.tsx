@@ -3,6 +3,7 @@ import "./globals.css";
 import ToastProvider from "@/components/ui/Toast";
 import { QueryProvider } from "@/components/providers/QueryProvider";
 import { ThemeProvider } from "@/components/providers/ThemeProvider";
+import NavBotWidget from "@/components/nav-bot/NavBotWidget";
 
 export const metadata: Metadata = {
   title: "APTIKA Tools",
@@ -20,6 +21,7 @@ export default function RootLayout({
         <QueryProvider>
           <ThemeProvider>
             {children}
+            <NavBotWidget />
             <ToastProvider />
           </ThemeProvider>
         </QueryProvider>

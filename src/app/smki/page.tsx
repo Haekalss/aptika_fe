@@ -29,7 +29,6 @@ import {
   GitPullRequest,
   Usb,
   Layers,
-  Globe,
 } from "lucide-react";
 import ServiceRouteGuard from "@/components/auth/ServiceRouteGuard";
 
@@ -233,27 +232,62 @@ const smkiCards: SmkiServiceCard[] = [
     path: "/smki/matrix-competency",
     icon: ClipboardCheck,
   },
-  {
-    title: "Keamanan Web SPBE (FR-041)",
-    desc: "Formulir rekomendasi minimum keamanan aplikasi SPBE berbasis web (75 butir rekomendasi Kategori A s/d M) berstandar ISO/IEC 27001.",
-    path: "/smki/rekomendasi-keamanan-web",
-    icon: Globe,
-  },
 ];
 
 export default function SmkiPage() {
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState("");
 
-  const filteredCards = useMemo(() => {
-    if (!searchQuery.trim()) return smkiCards;
-    const q = searchQuery.toLowerCase().trim();
-    return smkiCards.filter(
-      (c) =>
-        c.title.toLowerCase().includes(q) ||
-        c.desc.toLowerCase().includes(q)
+  const q = searchQuery.trim().toLowerCase();
+  const searching = q.length > 0;
+
+  const filteredModules = useMemo(() => {
+    if (!searching) return SMKI_MODULES;
+    return SMKI_MODULES.filter(
+      (m) =>
+        m.label.toLowerCase().includes(q) ||
+        m.title.toLowerCase().includes(q) ||
+        m.desc.toLowerCase().includes(q)
     );
-  }, [searchQuery]);
+  }, [q, searching]);
+
+  const renderCard = (m: (typeof SMKI_MODULES)[number]) => {
+    const Icon = m.icon;
+    return (
+      <div
+        key={m.path}
+        onClick={() => router.push(m.path)}
+        title={m.title}
+        className="relative overflow-hidden bg-white dark:bg-[#0b1e3d] rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm cursor-pointer hover:-translate-y-1.5 hover:shadow-xl hover:shadow-violet-500/15 hover:border-violet-200 dark:hover:border-violet-800 transition-all duration-300 group flex flex-col min-h-[195px]"
+      >
+        <div className="h-1.5 w-full bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-500" />
+        <div className="absolute -right-5 -bottom-5 opacity-[0.06] group-hover:opacity-[0.14] group-hover:scale-110 group-hover:-rotate-6 transition-all duration-500 pointer-events-none text-violet-600 dark:text-violet-400">
+          <Icon size={118} strokeWidth={1.5} />
+        </div>
+        <div className="relative flex flex-col flex-1 p-5">
+          <div className="flex items-start justify-between gap-3">
+            <div className="w-12 h-12 rounded-2xl flex items-center justify-center bg-gradient-to-br from-violet-600 via-purple-600 to-indigo-600 shadow-lg shadow-violet-500/25 text-white group-hover:scale-110 group-hover:rotate-3 transition-transform duration-300">
+              <Icon size={22} className="text-white" />
+            </div>
+          </div>
+          <h3 className="mt-4 text-[15px] font-extrabold text-slate-900 dark:text-white group-hover:text-violet-600 dark:group-hover:text-violet-400 transition-colors leading-snug">
+            {m.label}
+          </h3>
+          <p className="text-xs sm:text-[12.5px] text-slate-500 dark:text-slate-300 leading-relaxed mt-1 line-clamp-2">
+            {m.desc}
+          </p>
+          <div className="flex items-center justify-end mt-auto pt-4">
+            <div className="h-9 min-w-[36px] px-2.5 group-hover:px-4 rounded-full flex items-center justify-center gap-1.5 bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-600 text-white shadow-md shadow-violet-500/20 transition-all duration-300">
+              <span className="text-xs font-bold max-w-0 overflow-hidden group-hover:max-w-[60px] transition-all duration-300 whitespace-nowrap">
+                Buka
+              </span>
+              <ArrowRight size={15} className="flex-shrink-0" />
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  };
 
   return (
     <ServiceRouteGuard requiredService="SMKI">
@@ -324,7 +358,7 @@ export default function SmkiPage() {
                   Daftar Layanan &amp; Formulir SMKI
                 </h2>
                 <p className="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400 mt-0.5">
-                  Akses cepat ke {smkiCards.length} formulir dan modul tata kelola keamanan informasi
+                  Akses cepat ke {SMKI_MODULES.length} formulir dan modul tata kelola keamanan informasi
                 </p>
               </div>
             </div>
@@ -348,59 +382,51 @@ export default function SmkiPage() {
                   onClick={() => setSearchQuery("")}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
                 >
-                  ✕
+                  âœ•
                 </button>
               )}
             </div>
           </div>
 
-          {/* Cards Grid: Seragam Tema Violet SMKI */}
-          {filteredCards.length === 0 ? (
-            <div className="py-12 text-center text-slate-400">
-              <p className="text-sm font-semibold">Tidak ada formulir SMKI yang cocok dengan pencarian "{searchQuery}"</p>
-            </div>
+          {/* Konten SMKI: per grup (default) atau hasil pencarian (flat) */}
+          {searching ? (
+            filteredModules.length === 0 ? (
+              <div className="py-12 text-center text-slate-400">
+                <p className="text-sm font-semibold">Tidak ada formulir SMKI yang cocok dengan pencarian &quot;{searchQuery}&quot;</p>
+              </div>
+            ) : (
+              <div>
+                <p className="mb-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  {filteredModules.length} hasil untuk &quot;{searchQuery}&quot;
+                </p>
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4.5">
+                  {filteredModules.map(renderCard)}
+                </div>
+              </div>
+            )
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4.5">
-              {filteredCards.map((card) => {
-                const WatermarkIcon = card.icon;
+            <div className="flex flex-col gap-8">
+              {SMKI_GROUPS.map((group) => {
+                const items = modulesByGroup(group.id);
+                const GroupIcon = group.icon;
                 return (
-                  <div
-                    key={card.path}
-                    onClick={() => router.push(card.path)}
-                    className="relative overflow-hidden bg-white dark:bg-[#0b1e3d] rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm cursor-pointer hover:-translate-y-1.5 hover:shadow-xl hover:shadow-violet-500/15 hover:border-violet-200 dark:hover:border-violet-800 transition-all duration-300 group flex flex-col min-h-[195px]"
-                  >
-                    {/* Strip warna ungu / violet khas SMKI */}
-                    <div className="h-1.5 w-full bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-500" />
-
-                    {/* Ikon watermark khas SMKI */}
-                    <div className="absolute -right-5 -bottom-5 opacity-[0.06] group-hover:opacity-[0.14] group-hover:scale-110 group-hover:-rotate-6 transition-all duration-500 pointer-events-none text-violet-600 dark:text-violet-400">
-                      <WatermarkIcon size={118} strokeWidth={1.5} />
-                    </div>
-
-                    <div className="relative flex flex-col flex-1 p-5">
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="w-12 h-12 rounded-2xl flex items-center justify-center bg-gradient-to-br from-violet-600 via-purple-600 to-indigo-600 shadow-lg shadow-violet-500/25 text-white group-hover:scale-110 group-hover:rotate-3 transition-transform duration-300">
-                          <WatermarkIcon size={22} className="text-white" />
-                        </div>
+                  <section key={group.id}>
+                    <div className="flex items-center gap-3 mb-3">
+                      <div className="w-9 h-9 rounded-xl bg-violet-50 dark:bg-violet-950/60 border border-violet-200/70 dark:border-violet-800/60 text-violet-600 dark:text-violet-300 flex items-center justify-center">
+                        <GroupIcon size={17} />
                       </div>
-
-                      <h3 className="mt-4 text-[15px] font-extrabold text-slate-900 dark:text-white group-hover:text-violet-600 dark:group-hover:text-violet-400 transition-colors leading-snug">
-                        {card.title}
+                      <h3 className="text-sm font-extrabold tracking-tight text-slate-800 dark:text-white">
+                        {group.label}
                       </h3>
-                      <p className="text-xs sm:text-[12.5px] text-slate-500 dark:text-slate-300 leading-relaxed mt-1 line-clamp-2">
-                        {card.desc}
-                      </p>
-
-                      <div className="flex items-center justify-end mt-auto pt-4">
-                        <div className="h-9 min-w-[36px] px-2.5 group-hover:px-4 rounded-full flex items-center justify-center gap-1.5 bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-600 text-white shadow-md shadow-violet-500/20 transition-all duration-300">
-                          <span className="text-xs font-bold max-w-0 overflow-hidden group-hover:max-w-[60px] transition-all duration-300 whitespace-nowrap">
-                            Buka
-                          </span>
-                          <ArrowRight size={15} className="flex-shrink-0" />
-                        </div>
-                      </div>
+                      <span className="text-[10px] font-bold text-violet-600 dark:text-violet-300 bg-violet-50 dark:bg-violet-950/50 border border-violet-200/60 dark:border-violet-800/60 rounded-full px-2.5 py-0.5">
+                        {items.length} modul
+                      </span>
+                      <div className="flex-1 h-px bg-gradient-to-r from-violet-200 via-violet-100 to-transparent dark:from-violet-800 dark:via-violet-900" />
                     </div>
-                  </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4.5">
+                      {items.map(renderCard)}
+                    </div>
+                  </section>
                 );
               })}
             </div>

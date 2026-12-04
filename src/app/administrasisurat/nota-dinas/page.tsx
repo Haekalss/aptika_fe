@@ -313,6 +313,40 @@ export default function NotaDinasPage() {
 
   if (!mounted) return null;
 
+  const handleJumlahLampiranChange = (num: number) => {
+    setJumlahLampiran(num);
+    const newList = [...isiLampiranList];
+    if (num > newList.length) {
+      for (let i = newList.length; i < num; i++) newList.push("");
+    } else {
+      newList.length = num;
+    }
+    setIsiLampiranList(newList);
+  };
+
+  const renderLampiranBody = (isiLampiran: string) => {
+    try {
+      const parsed = JSON.parse(isiLampiran);
+      if (Array.isArray(parsed)) {
+        return parsed.map((item: string, idx: number) => (
+          <div key={idx} className="mb-4">
+            {parsed.length > 1 && (
+              <h4 className="font-bold text-slate-900 mb-1.5 text-xs">
+                Lampiran {idx + 1}
+              </h4>
+            )}
+            <div className="whitespace-pre-wrap text-slate-800">
+              <FormattedContentViewer content={item || "-"} />
+            </div>
+          </div>
+        ));
+      }
+    } catch {
+      // Fallback to plain/formatted string
+    }
+    return <FormattedContentViewer content={isiLampiran || "-"} />;
+  };
+
   // Preview Screen layout
   if (viewState === "preview" && previewItem) {
     return (
@@ -520,28 +554,7 @@ export default function NotaDinasPage() {
 
               {/* Attachment content body */}
               <div className="text-xs text-slate-800 leading-relaxed mb-6 whitespace-pre-wrap font-sans">
-                {(() => {
-                  try {
-                    const parsed = JSON.parse(previewItem.isi_lampiran);
-                    if (Array.isArray(parsed)) {
-                      return parsed.map((item: string, idx: number) => (
-                        <div key={idx} className="mb-4">
-                          {parsed.length > 1 && (
-                            <h4 className="font-bold text-slate-900 mb-1.5 text-xs">
-                              Lampiran {idx + 1}
-                            </h4>
-                          )}
-                          <div className="whitespace-pre-wrap text-slate-800">
-                            <FormattedContentViewer content={item || "-"} />
-                          </div>
-                        </div>
-                      ));
-                    }
-                    return <FormattedContentViewer content={previewItem.isi_lampiran || "-"} />;
-                  } catch (e) {
-                    return <FormattedContentViewer content={previewItem.isi_lampiran || "-"} />;
-                  }
-                })()}
+                {renderLampiranBody(previewItem.isi_lampiran)}
               </div>
 
 
@@ -729,17 +742,7 @@ export default function NotaDinasPage() {
               </label>
               <select
                 value={jumlahLampiran}
-                onChange={(e) => {
-                  const num = parseInt(e.target.value);
-                  setJumlahLampiran(num);
-                  const newList = [...isiLampiranList];
-                  if (num > newList.length) {
-                    for (let i = newList.length; i < num; i++) newList.push("");
-                  } else {
-                    newList.length = num;
-                  }
-                  setIsiLampiranList(newList);
-                }}
+                onChange={(e) => handleJumlahLampiranChange(parseInt(e.target.value))}
                 className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-xs focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none bg-white text-slate-700"
               >
                 <option value={1}>1 (Satu) Berkas</option>
@@ -778,11 +781,7 @@ export default function NotaDinasPage() {
                   type="file"
                   id="lampiran-file"
                   className="hidden"
-                  onChange={(e) => {
-                    if (e.target.files && e.target.files[0]) {
-                      setLampiranFile(e.target.files[0]);
-                    }
-                  }}
+                  onChange={(e) => setLampiranFile(e.target.files?.[0] ?? null)}
                 />
                 <label htmlFor="lampiran-file" className="cursor-pointer flex flex-col items-center gap-2">
                   <div className="w-10 h-10 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center">
