@@ -4,6 +4,40 @@ import { useState, useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { LogOut, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { logout } from "@/services/api";
+import {
+  Network,
+  FileText,
+  Layers,
+  Cpu,
+  LayoutTemplate,
+  Smartphone,
+  Database,
+  Briefcase,
+  Users,
+  ChevronDown,
+  ChevronRight,
+  ShieldCog,
+  ShieldCheck,
+  ShieldAlert,
+  Laptop,
+  Box,
+  Building2,
+  CalendarCheck,
+  FileCheck,
+  MessageSquare,
+  ClipboardCheck,
+  Server,
+  ServerCog,
+  ScrollText,
+  MonitorSmartphone,
+  Cctv,
+  DatabaseBackup,
+  GitPullRequest,
+  Siren,
+  Video,
+  Usb,
+  KeyRound,
+} from "lucide-react";
 import Avatar from "@/components/ui/Avatar";
 import { useSidebarStore } from "@/store/useSidebarStore";
 import { useTaskStore } from "@/store/useTaskStore";
@@ -61,7 +95,358 @@ export default function Sidebar() {
     if (isSmkiActive) setIsSmkiGroupOpen(true);
   }, [isSmkiActive]);
 
-  const dynamicMenuItems = buildDynamicMenuItems(isMounted, hasServicePermission);
+  useEffect(() => {
+    initStore();
+    if (typeof window !== "undefined") {
+      try {
+        const uStr = localStorage.getItem("user");
+        if (uStr) {
+          const uObj = JSON.parse(uStr);
+          setUserName(uObj?.name || "User");
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }
+  }, [initStore]);
+
+  // Dynamic Navigation Items Evaluation (guarded by isMounted to prevent SSR/Hydration mismatch)
+  const canAccessSurat = isMounted && hasServicePermission("ADMINISTRASI_SURAT");
+  const canAccessIki = isMounted && hasServicePermission("IKI_REPORT");
+  const canAccessTugas = isMounted && hasServicePermission("MANAJEMEN_TUGAS");
+  const canAccessMagang = isMounted && hasServicePermission("MAGANG");
+  const canAccessSmki = isMounted && hasServicePermission("SMKI");
+
+  const dynamicMenuItems = [
+    ...(canAccessSurat
+      ? [
+          {
+            type: "single" as const,
+            name: "Administrasi Surat",
+            key: "administrasisurat",
+            icon: FileText,
+            iconColor: "text-amber-600 bg-amber-50 border border-amber-200/60",
+          },
+        ]
+      : []),
+    ...(canAccessIki
+      ? [
+          {
+            type: "group" as const,
+            name: "IKI Report",
+            icon: Layers,
+            iconColor: "text-purple-600 bg-purple-50 border border-purple-200/60",
+            subItems: [
+              ...(hasServicePermission("IKI_INTEGRASI")
+                ? [
+                    {
+                      name: "Integrasi Interoperabilitas",
+                      key: "integrasiinteroperabilitas",
+                      icon: Network,
+                      iconColor: "text-blue-600 bg-blue-50 border border-blue-200/60",
+                    },
+                  ]
+                : []),
+              ...(hasServicePermission("IKI_PENGELOLAAN")
+                ? [
+                    {
+                      name: "Pengelolaan Aplikasi",
+                      key: "pengelolaanaplikasi",
+                      icon: Layers,
+                      iconColor: "text-purple-600 bg-purple-50 border border-purple-200/60",
+                    },
+                  ]
+                : []),
+              ...(hasServicePermission("IKI_REKAYASA")
+                ? [
+                    {
+                      name: "Rekayasa Aplikasi",
+                      key: "rekayasaaplikasi",
+                      icon: Cpu,
+                      iconColor: "text-cyan-600 bg-cyan-50 border border-cyan-200/60",
+                    },
+                  ]
+                : []),
+              ...(hasServicePermission("IKI_SIDEBAR")
+                ? [
+                    {
+                      name: "Sidebar Jabar",
+                      key: "sidebarjabar",
+                      icon: LayoutTemplate,
+                      iconColor: "text-emerald-600 bg-emerald-50 border border-emerald-200/60",
+                    },
+                  ]
+                : []),
+              ...(hasServicePermission("IKI_SMARTJABAR")
+                ? [
+                    {
+                      name: "Smart Jabar",
+                      key: "smartjabar",
+                      icon: Smartphone,
+                      iconColor: "text-violet-600 bg-violet-50 border border-violet-200/60",
+                    },
+                  ]
+                : []),
+              ...(hasServicePermission("IKI_SADAJABAR")
+                ? [
+                    {
+                      name: "Sada Jabar",
+                      key: "sadajabar",
+                      icon: Database,
+                      iconColor: "text-sky-600 bg-sky-50 border border-sky-200/60",
+                    },
+                  ]
+                : []),
+            ],
+          },
+        ]
+      : []),
+    ...(canAccessTugas
+      ? [
+          {
+            type: "single" as const,
+            name: "Manajemen Tugas Digital",
+            key: "manajementugasdigital",
+            icon: Briefcase,
+            iconColor: "text-rose-600 bg-rose-50 border border-rose-200/60",
+          },
+        ]
+      : []),
+    ...(canAccessMagang
+      ? [
+          {
+            type: "single" as const,
+            name: "Magang",
+            key: "magang",
+            icon: Users,
+            iconColor: "text-indigo-600 bg-indigo-50 border border-indigo-200/60",
+          },
+        ]
+      : []),
+    ...(canAccessSmki
+      ? [
+          {
+            type: "group" as const,
+            name: "SMKI",
+            icon: ShieldCheck,
+            iconColor: "text-emerald-600 bg-emerald-50 border border-emerald-200/60",
+            subItems: [
+              {
+                name: "Ringkasan SMKI",
+                key: "smki",
+                icon: ShieldCheck,
+                iconColor: "text-emerald-600 bg-emerald-50 border border-emerald-200/60",
+              },
+              {
+                name: "Software Standar",
+                key: "smki/software-standar",
+                icon: Laptop,
+                iconColor: "text-teal-600 bg-teal-50 border border-teal-200/60",
+              },
+              {
+                name: "Formulir Hardening",
+                key: "smki/formulir-hardening",
+                icon: ShieldAlert,
+                iconColor: "text-amber-600 bg-amber-50 border border-amber-200/60",
+              },
+              {
+                name: "Form Hak Akses Fisik",
+                key: "smki/hak-akses-fisik",
+                icon: KeyRound,
+                iconColor: "text-emerald-600 bg-emerald-50 border border-emerald-200/60",
+              },
+              {
+                name: "Hak Akses TI",
+                key: "smki/hak-akses-ti",
+                icon: ShieldCog,
+                iconColor: "text-cyan-600 bg-cyan-50 border border-cyan-200/60",
+              },
+              {
+                name: "Aset Informasi",
+                key: "smki/aset-informasi",
+                icon: Layers,
+                iconColor: "text-blue-600 bg-blue-50 border border-blue-200/60",
+              },
+              {
+                name: "Daftar Rekaman",
+                key: "smki/daftar-rekaman",
+                icon: FileText,
+                iconColor: "text-purple-600 bg-purple-50 border border-purple-200/60",
+              },
+              {
+                name: "Komunikasi",
+                key: "smki/komunikasi",
+                icon: MessageSquare,
+                iconColor: "text-emerald-600 bg-emerald-50 border border-emerald-200/60",
+              },
+              {
+                name: "Log Perubahan",
+                key: "smki/log-perubahan",
+                icon: FileText,
+                iconColor: "text-emerald-600 bg-emerald-50 border border-emerald-200/60",
+              },
+              {
+                name: "Review Hak Akses",
+                key: "smki/review-hak-akses",
+                icon: ClipboardCheck,
+                iconColor: "text-emerald-600 bg-emerald-50 border border-emerald-200/60",
+              },
+              {
+                name: "Daftar Penyedia",
+                key: "smki/daftar-penyedia",
+                icon: Building2,
+                iconColor: "text-emerald-600 bg-emerald-50 border border-emerald-200/60",
+              },
+              {
+                name: "Evaluasi Penyedia",
+                key: "smki/evaluasi-penyedia",
+                icon: ClipboardCheck,
+                iconColor: "text-emerald-600 bg-emerald-50 border border-emerald-200/60",
+              },
+              {
+                name: "Evaluasi Kepatuhan",
+                key: "smki/evaluasi-kepatuhan",
+                icon: ClipboardCheck,
+                iconColor: "text-sky-600 bg-sky-50 border border-sky-200/60",
+              },
+              {
+                name: "Review Log",
+                key: "smki/review-log",
+                icon: ScrollText,
+                iconColor: "text-orange-600 bg-orange-50 border border-orange-200/60",
+              },
+              {
+                name: "Perangkat Pribadi (BYOD)",
+                key: "smki/perangkat-pribadi",
+                icon: MonitorSmartphone,
+                iconColor: "text-indigo-600 bg-indigo-50 border border-indigo-200/60",
+              },
+              {
+                name: "Review CCTV",
+                key: "smki/reviu-cctv",
+                icon: Cctv,
+                iconColor: "text-rose-600 bg-rose-50 border border-rose-200/60",
+              },
+              {
+                name: "Evaluasi DRP",
+                key: "smki/evaluasi-drp",
+                icon: DatabaseBackup,
+                iconColor: "text-violet-600 bg-violet-50 border border-violet-200/60",
+              },
+              {
+                name: "Checklist CCTV",
+                key: "smki/pemeriksaan-cctv",
+                icon: Video,
+                iconColor: "text-rose-600 bg-rose-50 border border-rose-200/60",
+              },
+              {
+                name: "Daftar Aset TI",
+                key: "daftar-aset-ti",
+                icon: Box,
+                iconColor: "text-blue-600 bg-blue-50 border border-blue-200/60",
+              },
+              {
+                name: "Daftar Aset Virtual",
+                key: "smki/formulir-daftar-aset-virtualisasi",
+                icon: Server,
+                iconColor: "text-cyan-600 bg-cyan-50 border border-cyan-200/60",
+              },
+              {
+                name: "Daftar Removable Media",
+                key: "smki/removable-media",
+                icon: Usb,
+                iconColor: "text-emerald-600 bg-emerald-50 border border-emerald-200/60",
+              },
+              {
+                name: "Capacity Planning",
+                key: "smki/capacity-planning",
+                icon: ServerCog,
+                iconColor: "text-emerald-600 bg-emerald-50 border border-emerald-200/60",
+              },
+              {
+                name: "Aset Sistem Info",
+                key: "smki/aset-sistem-informasi",
+                icon: Database,
+                iconColor: "text-indigo-600 bg-indigo-50 border border-indigo-200/60",
+              },
+              {
+                name: "Penghancuran Media",
+                key: "smki/berita-acara",
+                icon: FileText,
+                iconColor: "text-emerald-600 bg-emerald-50 border border-emerald-200/60",
+              },
+              {
+                name: "Rencana Audit",
+                key: "smki/rencana-audit",
+                icon: CalendarCheck,
+                iconColor: "text-teal-600 bg-teal-50 border border-teal-200/60",
+              },
+              {
+                name: "Laporan Audit",
+                key: "smki/laporan-audit",
+                icon: FileCheck,
+                iconColor: "text-emerald-600 bg-emerald-50 border border-emerald-200/60",
+              },
+              {
+                name: "Notulen",
+                key: "smki/notulen",
+                icon: FileText,
+                iconColor: "text-emerald-600 bg-emerald-50 border border-emerald-200/60",
+              },
+              {
+                name: "Formulir Tahunan",
+                key: "smki/laporan-audit-tahunan",
+                icon: FileText,
+                iconColor: "text-emerald-600 bg-emerald-50 border border-emerald-200/60",
+              },
+              {
+                name: "Laporan Kerusakan DC",
+                key: "smki/laporan-kerusakan",
+                icon: ServerCog,
+                iconColor: "text-red-600 bg-red-50 border border-red-200/60",
+              },
+              {
+                name: "Screening Karyawan",
+                key: "smki/screening-karyawan",
+                icon: Users,
+                iconColor: "text-emerald-600 bg-emerald-50 border border-emerald-200/60",
+              },
+              {
+                name: "Tindakan Perbaikan & Pencegahan",
+                key: "smki/tindakan-perbaikan",
+                icon: ClipboardCheck,
+                iconColor: "text-emerald-600 bg-emerald-50 border border-emerald-200/60",
+              },
+              {
+                name: "Daftar Aset SDM",
+                key: "smki/daftar-aset-sdm",
+                icon: Users,
+                iconColor: "text-indigo-600 bg-indigo-50 border border-indigo-200/60",
+              },
+              {
+                name: "Perubahan IT",
+                key: "smki/perubahan-it",
+                icon: GitPullRequest,
+                iconColor: "text-orange-600 bg-orange-50 border border-orange-200/60",
+              },
+              {
+                name: "Pelaporan Insiden",
+                key: "smki/pelaporan-insiden",
+                icon: Siren,
+                iconColor: "text-rose-600 bg-rose-50 border border-rose-200/60",
+              },
+            ],
+          },
+        ]
+      : []),
+    {
+      type: "single" as const,
+      name: "Data Master",
+      key: "master",
+      icon: Database,
+      iconColor: "text-cyan-600 bg-cyan-50 border border-cyan-200/60",
+    },
+  ];
 
   const handleTeamClick = (key: string) => {
     runGuardedNavigation(() => {

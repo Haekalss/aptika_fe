@@ -2,13 +2,243 @@
 
 import { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { ShieldCheck, Building2, ArrowRight, Search } from "lucide-react";
+import {
+  ShieldCheck,
+  ShieldAlert,
+  Building2,
+  Laptop,
+  Box,
+  ArrowRight,
+  FileText,
+  CalendarCheck,
+  CalendarRange,
+  Lock,
+  ClipboardCheck,
+  ServerCog,
+  Database,
+  ScrollText,
+  MonitorSmartphone,
+  Cctv,
+  DatabaseBackup,
+  Users,
+  Search,
+  MessageSquare,
+  FileCheck,
+  Video,
+  Siren,
+  GitPullRequest,
+  Usb,
+  Layers,
+  type LucideIcon,
+} from "lucide-react";
 import ServiceRouteGuard from "@/components/auth/ServiceRouteGuard";
 import {
   SMKI_GROUPS,
   SMKI_MODULES,
   modulesByGroup,
 } from "@/components/smki/modules";
+
+interface SmkiServiceCard {
+  title: string;
+  desc: string;
+  path: string;
+  icon: LucideIcon;
+}
+
+const smkiCards: SmkiServiceCard[] = [
+  {
+    title: "Manajemen Software Standar",
+    desc: "Kelola inventarisasi perangkat lunak resmi, audit lisensi, serta otomatis ekspor formulir input ke dalam template dokumen resmi FR-017.",
+    path: "/smki/software-standar",
+    icon: Laptop,
+  },
+  {
+    title: "Formulir Hardening Aset",
+    desc: "Pemeriksaan kepatuhan hardening keamanan perangkat (Laptop/PC/Server), verifikasi auditor, dan ekspor resmi dokumen FR-047.",
+    path: "/smki/formulir-hardening",
+    icon: ShieldAlert,
+  },
+  {
+    title: "Formulir Daftar Rekaman",
+    desc: "Kelola pencatatan dan inventarisasi formulir daftar rekaman dokumen SMKI, klasifikasi tingkat keamanan, masa retensi, dan penetapan pemilik arsip.",
+    path: "/smki/daftar-rekaman",
+    icon: FileText,
+  },
+  {
+    title: "Formulir Daftar Penyedia",
+    desc: "Inventarisasi dan verifikasi rekanan penyedia barang/jasa, ruang lingkup pekerjaan, serta status berita acara sesuai standar FR-020.",
+    path: "/smki/daftar-penyedia",
+    icon: Building2,
+  },
+  {
+    title: "Daftar Aset TI",
+    desc: "Sistem inventarisasi & manajemen aset perangkat keras, monitoring masa pakai, pemantauan dukungan serta ekspor laporan Excel Bidang APTIKA.",
+    path: "/daftar-aset-ti",
+    icon: Box,
+  },
+  {
+    title: "Berita Acara Penghancuran Media",
+    desc: "Kelola data berita acara penghancuran media sesuai formulir FR014-SMKI, rincian perangkat, serta ekspor dokumen resmi Word (.docx).",
+    path: "/smki/berita-acara",
+    icon: FileText,
+  },
+  {
+    title: "Formulir Rencana Audit",
+    desc: "Jadwalkan dan kelola rencana audit internal SMKI (F05-SMKI), auditee, auditor, serta ekspor dokumen resmi PDF.",
+    path: "/smki/rencana-audit",
+    icon: CalendarCheck,
+  },
+  {
+    title: "Formulir Hak Akses TI",
+    desc: "Kelola permohonan dan verifikasi hak akses sistem informasi (FR-018), penetapan level akses, jenis akses, serta kontrol akses pengguna.",
+    path: "/smki/hak-akses-ti",
+    icon: Lock,
+  },
+  {
+    title: "Laporan Audit Internal SMKI",
+    desc: "Catat temuan audit internal SMKI (FR-006), kategori temuan (major/minor/OFI), rekomendasi perbaikan, serta ekspor dokumen resmi Word.",
+    path: "/smki/laporan-audit",
+    icon: ShieldCheck,
+  },
+  {
+    title: "Formulir Log Perubahan",
+    desc: "Catat pelaksanaan perubahan TI, kondisi sebelum dan sesudah, hasil pengujian, serta tindak lanjut pada formulir FR-032.",
+    path: "/smki/log-perubahan",
+    icon: FileText,
+  },
+  {
+    title: "Formulir Review Hak Akses",
+    desc: "Review user ID yang terdaftar, tingkat hak akses, status aktif, dan tindak lanjut pada formulir FR-034.",
+    path: "/smki/review-hak-akses",
+    icon: ClipboardCheck,
+  },
+  {
+    title: "Formulir Evaluasi Kepatuhan",
+    desc: "Catat dan evaluasi kepatuhan terhadap regulasi dan aturan lain yang mendukung layanan utama, lengkap dengan status dan ekspor dokumen FR-044.",
+    path: "/smki/evaluasi-kepatuhan",
+    icon: ClipboardCheck,
+  },
+  {
+    title: "Formulir Review Log",
+    desc: "Catat hasil review log akses dan aktivitas sistem (FR-040): obyek, periode, rincian user/IP/waktu/durasi, tindak lanjut, serta cetak formulir resmi.",
+    path: "/smki/review-log",
+    icon: ScrollText,
+  },
+  {
+    title: "Formulir BYOD (Perangkat Pribadi)",
+    desc: "Kelola surat pernyataan penggunaan perangkat pribadi di unit kerja (FR-045): daftar laptop/PC/tab, merek, nomor seri, serta cetak formulir resmi.",
+    path: "/smki/perangkat-pribadi",
+    icon: MonitorSmartphone,
+  },
+  {
+    title: "Formulir Review CCTV",
+    desc: "Catat review monitoring dan pemeliharaan CCTV (FR-038): obyek, periode, uraian review, tindak lanjut, target selesai, serta cetak formulir resmi.",
+    path: "/smki/reviu-cctv",
+    icon: Cctv,
+  },
+  {
+    title: "Evaluasi dan Pengujian DRP",
+    desc: "Laporkan evaluasi pengujian Disaster Recovery Plan (FR-039): persyaratan waktu (RTO), proses, team, check list BCP, serta cetak formulir resmi.",
+    path: "/smki/evaluasi-drp",
+    icon: DatabaseBackup,
+  },
+  {
+    title: "Daftar Aset Virtualisasi",
+    desc: "Kelola formulir FR-035: inventaris instance virtualisasi, IP/hostname, spesifikasi, pemilik, klasifikasi keamanan, dan ekspor dokumen.",
+    path: "/smki/formulir-daftar-aset-virtualisasi",
+    icon: ServerCog,
+  },
+  {
+    title: "Aset Sistem Informasi",
+    desc: "Inventarisasi aset sistem informasi (FR-036): kode aset, virtualisasi, IP address, spesifikasi, pemilik, serta klasifikasi keamanan informasi.",
+    path: "/smki/aset-sistem-informasi",
+    icon: Database,
+  },
+  {
+    title: "Program Tahunan Audit Internal",
+    desc: "Kelola formulir program tahunan audit internal (FR-008), penugasan tim auditor, objek auditee, matriks klausul, jadwal 12 bulan, serta ekspor resmi Word (.docx).",
+    path: "/smki/laporan-audit-tahunan",
+    icon: CalendarRange,
+  },
+  {
+    title: "Formulir Laporan Kerusakan",
+    desc: "Kelola formulir laporan kerusakan perangkat fasilitas data center (FR-024), kronologi kejadian, tingkat dampak, serta rencana penanganan teknis.",
+    path: "/smki/laporan-kerusakan",
+    icon: ServerCog,
+  },
+  {
+    title: "Screening Karyawan Outsourcing",
+    desc: "Kelola berita acara verifikasi administrasi tenaga alih daya, 5 item checklist kepatuhan, serta cetak dokumen resmi format FR-012/KOM.03.05/SANDIKAMI.",
+    path: "/smki/screening-karyawan",
+    icon: Users,
+  },
+  {
+    title: "Formulir Pemeriksaan CCTV",
+    desc: "Pemeriksaan berkala perangkat & rekaman CCTV ruang server (FR-037), verifikasi visual kamera, status operasional, serta ekspor dokumen.",
+    path: "/smki/pemeriksaan-cctv",
+    icon: Video,
+  },
+  {
+    title: "Pelaporan Insiden Keamanan",
+    desc: "Pelaporan, penanganan cepat, analisis dampak dan tindak lanjut insiden keamanan informasi sesuai ketentuan formulir FR-016.",
+    path: "/smki/pelaporan-insiden",
+    icon: Siren,
+  },
+  {
+    title: "Daftar Aset SDM",
+    desc: "Kelola inventarisasi aset sumber daya manusia SMKI, klasifikasi peran & tanggung jawab, riwayat pelatihan, serta ekspor dokumen resmi.",
+    path: "/smki/daftar-aset-sdm",
+    icon: Users,
+  },
+  {
+    title: "Formulir Perubahan IT",
+    desc: "Pengajuan Request for Change (RFC), analisis dampak risiko, persetujuan CAB, dan dokumentasi perubahan IT sesuai format SMKI (FR-031).",
+    path: "/smki/perubahan-it",
+    icon: GitPullRequest,
+  },
+  {
+    title: "Formulir Komunikasi SMKI",
+    desc: "Pencatatan dan pemantauan agenda komunikasi internal dan eksternal SMKI (FR-010): pesan kunci, media rilis, target audiens, dan evaluasi hasil.",
+    path: "/smki/komunikasi",
+    icon: MessageSquare,
+  },
+  {
+    title: "Tindakan Perbaikan & Pencegahan",
+    desc: "Pencatatan temuan ketidaksesuaian, analisis akar masalah (root cause), serta monitoring rencana tindakan korektif & preventif format FR-009.",
+    path: "/smki/tindakan-perbaikan",
+    icon: ClipboardCheck,
+  },
+  {
+    title: "Daftar Removable Media",
+    desc: "Pencatatan inventaris media penyimpanan lepas pasang (Flashdisk, HDD Eksternal), hak akses otorisasi, penanggung jawab, dan formulir FR-025.",
+    path: "/smki/removable-media",
+    icon: Usb,
+  },
+  {
+    title: "Capacity Planning",
+    desc: "Pemantauan kapasitas Server dan Network (FR-026): log bulanan Current/Projection, matriks tahunan, dan ekspor laporan PDF atau Excel.",
+    path: "/smki/capacity-planning",
+    icon: ServerCog,
+  },
+  {
+    title: "Notulen Management Review",
+    desc: "Dokumentasi rapat tinjauan manajemen SMKI (FR-011), pembahasan klausul ISO 27001:2013 Clause 9.3, keputusan tindak lanjut, dan cetak berita acara.",
+    path: "/smki/notulen",
+    icon: FileCheck,
+  },
+  {
+    title: "Formulir Aset Informasi",
+    desc: "Pendataan formulir resmi FR-028 aset informasi unit kerja, aset intangible, dan evaluasi matriks risiko CIA (Kerahasiaan, Integritas, Ketersediaan).",
+    path: "/smki/aset-informasi",
+    icon: Layers,
+  },
+  {
+    title: "Matriks Kompetensi SMKI",
+    desc: "Kelola standar kompetensi peran, kompetensi pegawai dari Aset SDM, gap analisis otomatis, dan rencana training sesuai format FR-031.",
+    path: "/smki/matrix-competency",
+    icon: ClipboardCheck,
+  },
+];
 
 export default function SmkiPage() {
   const router = useRouter();
