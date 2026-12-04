@@ -53,9 +53,14 @@ export default function InputRekomendasiKeamananWebPage() {
         const res = await getTemplateChecklists();
         if (res.status === "success") {
           // Inisialisasi status kosong agar user/admin yang memilih secara eksplisit
-          const formatted = res.data.map((item) => ({
+          const formatted: ChecklistItem[] = res.data.map((item) => ({
             ...item,
-            status: (item.status && ["Done", "Not Done", "N/A"].includes(item.status)) ? item.status : "",
+            status:
+              item.status === "Done" ||
+              item.status === "Not Done" ||
+              item.status === "N/A"
+                ? item.status
+                : "",
             evidence: item.evidence || "",
           }));
           setChecklists(formatted);

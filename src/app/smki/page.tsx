@@ -29,14 +29,20 @@ import {
   GitPullRequest,
   Usb,
   Layers,
+  type LucideIcon,
 } from "lucide-react";
 import ServiceRouteGuard from "@/components/auth/ServiceRouteGuard";
+import {
+  SMKI_GROUPS,
+  SMKI_MODULES,
+  modulesByGroup,
+} from "@/components/smki/modules";
 
 interface SmkiServiceCard {
   title: string;
   desc: string;
   path: string;
-  icon: any;
+  icon: LucideIcon;
 }
 
 const smkiCards: SmkiServiceCard[] = [

@@ -2,6 +2,10 @@
 
 import { usePathname } from "next/navigation";
 import MainLayout from "@/components/layout/MainLayout";
+import SmkiSidebar, {
+  getActiveSmkiItem,
+} from "@/components/smki/layout/SmkiSidebar";
+import SmkiHeroBanner from "@/components/smki/layout/SmkiHeroBanner";
 import {
   ShieldCheck,
   ShieldAlert,
