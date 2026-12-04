@@ -28,6 +28,7 @@ import {
   FileCheck,
   MessageSquare,
   ClipboardCheck,
+  Globe,
   Server,
   ServerCog,
   ScrollText,
@@ -255,6 +256,12 @@ export default function Sidebar() {
                 key: "smki/software-standar",
                 icon: Laptop,
                 iconColor: "text-teal-600 bg-teal-50 border border-teal-200/60",
+              },
+              {
+                name: "Keamanan Web (FR-041)",
+                key: "smki/rekomendasi-keamanan-web",
+                icon: Globe,
+                iconColor: "text-emerald-600 bg-emerald-50 border border-emerald-200/60",
               },
               {
                 name: "Formulir Hardening",

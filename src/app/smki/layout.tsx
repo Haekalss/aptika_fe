@@ -31,6 +31,7 @@ import {
   Usb,
   KeyRound,
   Layers,
+  Globe,
 } from "lucide-react";
 
 const smkiNavItems = [
@@ -279,6 +280,13 @@ const smkiNavItems = [
     desc: "Kelola standar kompetensi peran (Kordinator/Team Teknis), kompetensi pegawai dari Aset SDM, gap analisis otomatis, dan rencana training.",
     path: "/smki/matrix-competency",
     icon: ClipboardCheck,
+  },
+  {
+    label: "Keamanan Web",
+    title: "Formulir Rekomendasi Minimum Keamanan Web (FR-041)",
+    desc: "Penilaian kepatuhan rekomendasi minimum keamanan aplikasi SPBE berbasis web (75 butir checklist Kategori A s/d M) berstandar ISO 27001.",
+    path: "/smki/rekomendasi-keamanan-web",
+    icon: Globe,
   },
 ];
 

@@ -29,6 +29,7 @@ import {
   GitPullRequest,
   Usb,
   Layers,
+  Globe,
 } from "lucide-react";
 import ServiceRouteGuard from "@/components/auth/ServiceRouteGuard";
 
@@ -231,6 +232,12 @@ const smkiCards: SmkiServiceCard[] = [
     desc: "Kelola standar kompetensi peran, kompetensi pegawai dari Aset SDM, gap analisis otomatis, dan rencana training sesuai format FR-031.",
     path: "/smki/matrix-competency",
     icon: ClipboardCheck,
+  },
+  {
+    title: "Keamanan Web SPBE (FR-041)",
+    desc: "Formulir rekomendasi minimum keamanan aplikasi SPBE berbasis web (75 butir rekomendasi Kategori A s/d M) berstandar ISO/IEC 27001.",
+    path: "/smki/rekomendasi-keamanan-web",
+    icon: Globe,
   },
 ];
 
