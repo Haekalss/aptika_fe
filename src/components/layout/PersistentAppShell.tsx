@@ -36,8 +36,18 @@ export function usePersistentShell() {
 export function PersistentAppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() || "";
   const router = useRouter();
+
+  // Landing page, login, dan form publik tidak boleh memicu fetch profil
+  // otomatis. Request /me yang 401 di halaman publik dulu menyebabkan loop
+  // reload karena interceptor mengarahkan kembali ke "/".
+  const isPublicRoute =
+    pathname === "/" ||
+    pathname === "/login" ||
+    pathname === "/form-perubahan-it" ||
+    pathname.startsWith("/form-perubahan-it/");
+
   const { mounted, isSuperAdmin, hasServicePermission, performLogout } =
-    useSessionIdentity({ autoFetch: true });
+    useSessionIdentity({ autoFetch: !isPublicRoute });
 
   const [mobileRailOpen, setMobileRailOpen] = useState(false);
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);

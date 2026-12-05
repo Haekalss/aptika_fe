@@ -35,20 +35,44 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+const PUBLIC_ROUTE_PREFIXES = ["/login", "/form-perubahan-it"];
+
+const isPublicRoute = (pathname: string) =>
+  pathname === "/" ||
+  pathname === "/login" ||
+  PUBLIC_ROUTE_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  );
+
 api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error?.response?.status === 401) {
-      localStorage.removeItem("token");
-      localStorage.removeItem("user");
+      // Simpan status token SEBELUM dihapus. Request anonim (tanpa token) yang
+      // gagal 401 tidak boleh memicu redirect/reload sama sekali.
+      const hadToken =
+        typeof window !== "undefined" && Boolean(localStorage.getItem("token"));
+
+      if (typeof window !== "undefined") {
+        localStorage.removeItem("token");
+        localStorage.removeItem("user");
+      }
       try {
         if (typeof document !== "undefined") {
           document.cookie = "token=; path=/; max-age=0; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax";
         }
-      } catch (e) {
+      } catch {
         // ignore
       }
-      window.location.href = "/";
+
+      // Hanya redirect jika sebelumnya memang ada sesi DAN kita tidak sedang
+      // berada di halaman publik. Ini mencegah loop reload di landing page.
+      if (hadToken && typeof window !== "undefined") {
+        const { pathname } = window.location;
+        if (!isPublicRoute(pathname)) {
+          window.location.href = "/";
+        }
+      }
     }
     return Promise.reject(error);
   }

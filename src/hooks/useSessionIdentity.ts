@@ -39,6 +39,21 @@ export function useSessionIdentity(options: SessionIdentityOptions = {}) {
 
   useEffect(() => {
     if (!autoFetch) return;
+    if (typeof window === "undefined") return;
+
+    // Jangan memanggil /me pada halaman publik / sesi anonim. Tanpa penjagaan
+    // ini, request 401 di landing page dapat memicu redirect-reload berulang.
+    const hasSession =
+      Boolean(localStorage.getItem("token")) ||
+      document.cookie
+        .split("; ")
+        .some((cookie) => cookie.startsWith("token=") && cookie.length > 6);
+
+    if (!hasSession) {
+      loadCurrentUser();
+      return;
+    }
+
     fetchProfile();
     loadCurrentUser();
   }, [autoFetch, fetchProfile, loadCurrentUser]);
