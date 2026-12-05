@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   LayoutDashboard,
   FileText,
@@ -52,6 +52,7 @@ export function DashboardGlobalRail({
   onLogout,
 }: DashboardGlobalRailProps) {
   const pathname = usePathname() || "/dashboard";
+  const router = useRouter();
   const searchParams = useSearchParams();
   const currentTab = searchParams.get("tab");
   const focusedModule = resolveFocusedModule(pathname);
@@ -103,6 +104,10 @@ export function DashboardGlobalRail({
     expandedModuleId,
     itemCount: cards.length,
   });
+
+  useEffect(() => {
+    cards.forEach((c) => router.prefetch(c.path));
+  }, [cards, router]);
 
   useEffect(() => {
     if (!mobileOpen) return;
@@ -262,6 +267,7 @@ export function DashboardGlobalRail({
                           ? "Klik untuk menampilkan semua modul"
                           : undefined
                       }
+                      onMouseEnter={() => router.prefetch(card.path)}
                       onClick={() => handleModuleClick(card)}
                       className={`shrink-0 w-full min-h-[42px] px-3.5 rounded-xl text-[13px] flex items-center justify-between gap-2 transition-colors duration-200 cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FACC15] ${
                         isDirectActive
@@ -349,6 +355,7 @@ export function DashboardGlobalRail({
                                   type="button"
                                   tabIndex={isThisExpanded ? 0 : -1}
                                   aria-current={active ? "page" : undefined}
+                                  onMouseEnter={() => router.prefetch(entry.path)}
                                   onClick={() => go(entry.path)}
                                   className={`w-full min-h-[38px] px-3 rounded-xl text-[12.5px] flex items-center gap-2.5 transition-colors duration-200 cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FACC15] ${
                                     active
