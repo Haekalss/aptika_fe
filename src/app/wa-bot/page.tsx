@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState, useEffect, useRef, useMemo } from "react";
-import MainLayout from "@/components/layout/MainLayout";
+import React, { Suspense, useState, useEffect, useRef, useMemo } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ModuleWorkspaceShell } from "@/components/layout/ModuleWorkspaceShell";
 import {
   BarChart3,
   Calendar,
@@ -123,8 +124,27 @@ function getTodayIndoDate() {
   });
 }
 
-export default function WaBotDashboardPage() {
-  const [activeMenu, setActiveMenu] = useState<MenuKey>("ringkasan");
+const VALID_WA_TABS: MenuKey[] = [
+  "ringkasan",
+  "koneksi",
+  "broadcast",
+  "chat",
+  "automation",
+  "smart-ai",
+  "scheduling",
+  "log",
+];
+
+function WaBotDashboardContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const rawTab = searchParams.get("tab") as MenuKey | null;
+  const activeMenu: MenuKey =
+    rawTab && VALID_WA_TABS.includes(rawTab) ? rawTab : "ringkasan";
+
+  const setActiveMenu = (next: MenuKey) => {
+    router.replace(`/wa-bot?tab=${next}`, { scroll: false });
+  };
 
   // Status Bot & Smart Chat AI
   const [status, setStatus] = useState<string>("disconnected");
@@ -502,97 +522,12 @@ export default function WaBotDashboardPage() {
   const activeCategoryObj =
     chatCategories.find((c) => c.id === selectedCategory) || chatCategories[0];
 
-  const sidebarMenus: { key: MenuKey; label: string; icon: React.ElementType; section?: string }[] = [
-    { key: "ringkasan", label: "Ringkasan WA Bot", icon: LayoutDashboard },
-    { key: "koneksi", label: "Koneksi WhatsApp", icon: QrCode, section: "Manajemen Bot" },
-    { key: "broadcast", label: "Chat Personal & Grup", icon: Megaphone },
-    { key: "chat", label: "Web Chat & Kategori", icon: MessageSquare },
-    { key: "automation", label: "Automation Manual", icon: Sliders, section: "Otomatisasi & AI" },
-    { key: "smart-ai", label: "Smart Chat AI", icon: Sparkles },
-    { key: "scheduling", label: "Agenda & Scheduling", icon: CalendarClock },
-    { key: "log", label: "Log Aktivitas WA", icon: Activity, section: "Monitoring" },
-  ];
-
   return (
-    <MainLayout
+    <ModuleWorkspaceShell
       title="WhatsApp Bot & Asisten Data"
       subtitle="Integrasi Layanan Otomatisasi, Scheduling & Smart Chat AI"
-      hideSidebar={true}
     >
-      <div className="flex flex-col md:flex-row gap-6 pt-2 min-w-0">
-        {/* ── SIDEBAR KIRI (8 Menu Terstruktur) ── */}
-        <aside className="w-full md:w-64 shrink-0 bg-white/90 backdrop-blur-md rounded-2xl border border-slate-200/80 shadow-sm p-4 flex flex-col self-start md:sticky md:top-2">
-          <div className="flex items-center gap-2.5 px-3 py-2 mb-2 text-emerald-700 font-extrabold text-sm">
-            <Bot size={18} />
-            <span>WA BOT & SMART AI</span>
-          </div>
-
-          <nav className="space-y-1">
-            {sidebarMenus.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeMenu === item.key;
-              return (
-                <React.Fragment key={item.key}>
-                  {item.section && (
-                    <div className="pt-3.5 pb-1 px-3 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
-                      {item.section}
-                    </div>
-                  )}
-                  <button
-                    onClick={() => setActiveMenu(item.key)}
-                    className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold transition ${
-                      isActive
-                        ? "bg-emerald-50 text-emerald-700 font-extrabold border border-emerald-200/60 shadow-2xs"
-                        : "text-slate-600 hover:bg-slate-100"
-                    }`}
-                  >
-                    <span className="flex items-center gap-2.5 truncate">
-                      <Icon size={15} className="shrink-0" />
-                      <span className="truncate">{item.label}</span>
-                    </span>
-                    {item.key === "scheduling" && agendas.length > 0 && (
-                      <span className="px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold">
-                        {agendas.length}
-                      </span>
-                    )}
-                  </button>
-                </React.Fragment>
-              );
-            })}
-          </nav>
-
-          {/* Quick Toggle AI di Bawah Sidebar */}
-          <div className="mt-5 pt-4 border-t border-slate-100">
-            <div className="rounded-2xl bg-slate-50 p-3.5 border border-slate-200">
-              <div className="flex items-center justify-between mb-1.5">
-                <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                  <Sparkles size={14} className="text-emerald-600" />
-                  Smart Chat AI
-                </span>
-                <button
-                  type="button"
-                  onClick={() => updateAiSettings(!aiEnabled, aiTone)}
-                  disabled={savingAi}
-                  className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${
-                    aiEnabled ? "bg-emerald-600" : "bg-slate-300"
-                  }`}
-                >
-                  <span
-                    className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${
-                      aiEnabled ? "translate-x-4" : "translate-x-1"
-                    }`}
-                  />
-                </button>
-              </div>
-              <p className="text-[11px] text-slate-500 leading-snug">
-                {aiEnabled
-                  ? `Aktif • Gaya ${aiTone === "ramah" ? "Ramah / Santai" : "Formal"}`
-                  : "Nonaktif • Mode Keyword Manual"}
-              </p>
-            </div>
-          </div>
-        </aside>
-
+      <div className="pt-2 min-w-0">
         {/* ── KONTEN UTAMA ── */}
         <div className="flex-1 min-w-0 space-y-6">
           {/* Banner Hijau-Teal */}
@@ -1585,6 +1520,14 @@ export default function WaBotDashboardPage() {
           </div>
         </div>
       )}
-    </MainLayout>
+    </ModuleWorkspaceShell>
+  );
+}
+
+export default function WaBotDashboardPage() {
+  return (
+    <Suspense fallback={null}>
+      <WaBotDashboardContent />
+    </Suspense>
   );
 }

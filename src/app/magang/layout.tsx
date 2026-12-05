@@ -1,6 +1,6 @@
 "use client";
 
-import MainLayout from "@/components/layout/MainLayout";
+import { ModuleWorkspaceShell } from "@/components/layout/ModuleWorkspaceShell";
 
 export default function MagangLayout({
   children,
@@ -8,12 +8,11 @@ export default function MagangLayout({
   children: React.ReactNode;
 }) {
   return (
-    <MainLayout
+    <ModuleWorkspaceShell
       title="Magang"
       subtitle="Dashboard monitoring dan pendataan Magang"
-      hideSidebar={true}
     >
       {children}
-    </MainLayout>
+    </ModuleWorkspaceShell>
   );
 }

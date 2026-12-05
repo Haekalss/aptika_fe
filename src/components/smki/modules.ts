@@ -1,5 +1,5 @@
 // SMKI module catalog — SINGLE SOURCE OF TRUTH.
-// Dipakai oleh: Sidebar (main), SMKI secondary nav (app/smki/layout.tsx), dan Ringkasan SMKI (app/smki/page.tsx).
+// Dipakai oleh: Persistent Sidebar (moduleNavConfig.ts), SMKI layout (app/smki/layout.tsx), dan Ringkasan SMKI (app/smki/page.tsx).
 // Urutan A–Z per grup dihitung saat runtime (modulesByGroup).
 import type { LucideIcon } from "lucide-react";
 import {
@@ -15,6 +15,7 @@ import {
   FileCheck,
   FileText,
   GitPullRequest,
+  Globe,
   KeyRound,
   Laptop,
   Layers,
@@ -32,7 +33,11 @@ import {
 } from "lucide-react";
 
 export type SmkiGroupId = "aset" | "akses" | "audit" | "operasional";
-export interface SmkiGroup { id: SmkiGroupId; label: string; icon: LucideIcon; }
+export interface SmkiGroup {
+  id: SmkiGroupId;
+  label: string;
+  icon: LucideIcon;
+}
 export const SMKI_GROUPS: SmkiGroup[] = [
   { id: "aset", label: "Aset & Inventarisasi", icon: Boxes },
   { id: "akses", label: "Kontrol Akses", icon: KeyRound },
@@ -50,7 +55,13 @@ export interface SmkiModule {
 }
 
 /** Ringkasan SMKI — selalu dibaca langsung dari sini. */
-export const SMKI_OVERVIEW = { path: "/smki", label: "Ringkasan SMKI", title: "SMKI Diskominfo Jawa Barat", desc: "Pusat tata kelola, inventarisasi software resmi, kepatuhan lisensi, hardening aset, dan penerbitan dokumen standardisasi keamanan informasi di lingkungan Pemerintah Provinsi Jawa Barat.", icon: ShieldCheck };
+export const SMKI_OVERVIEW = {
+  path: "/smki",
+  label: "Ringkasan SMKI",
+  title: "SMKI Diskominfo Jawa Barat",
+  desc: "Pusat tata kelola, inventarisasi software resmi, kepatuhan lisensi, hardening aset, dan penerbitan dokumen standardisasi keamanan informasi di lingkungan Pemerintah Provinsi Jawa Barat.",
+  icon: ShieldCheck,
+};
 
 export const SMKI_MODULES: SmkiModule[] = [
   { path: "/smki/aset-informasi", label: "Aset Informasi", title: "Formulir Aset Informasi", desc: "Pendataan formulir resmi aset informasi unit kerja, aset intangible, dan evaluasi matriks risiko CIA (Kerahasiaan, Integritas, Ketersediaan).", icon: Layers, group: "aset" },
@@ -61,6 +72,7 @@ export const SMKI_MODULES: SmkiModule[] = [
   { path: "/smki/daftar-aset-sdm", label: "Daftar Aset SDM", title: "Daftar Aset Sumber Daya Manusia", desc: "Inventarisasi aset SDM SMKI, klasifikasi peran & tanggung jawab, riwayat pelatihan, serta ekspor dokumen resmi.", icon: Users, group: "aset" },
   { path: "/smki/daftar-kriptografi", label: "Daftar Kriptografi", title: "Daftar Kriptografi SMKI", desc: "Inventarisasi kontrol kriptografi, algoritma enkripsi, manajemen kunci (key management), pemegang kunci, serta ekspor Excel (.xlsx).", icon: KeyRound, group: "operasional" },
   { path: "/smki/rekomendasi-keamanan", label: "Rekomendasi Keamanan", title: "Rekomendasi Minimum Keamanan Aplikasi", desc: "Evaluasi kepatuhan 74 item rekomendasi minimum keamanan aplikasi (Kategori A–M) beserta evidence dan ekspor dokumen resmi .", icon: ShieldCheck, group: "audit" },
+  { path: "/smki/rekomendasi-keamanan-web", label: "Rekomendasi Keamanan Web", title: "Rekomendasi Keamanan Aplikasi Web", desc: "Evaluasi dan pemantauan rekomendasi keamanan aplikasi web perangkat daerah secara terpusat.", icon: Globe, group: "audit" },
   { path: "/daftar-aset-ti", label: "Daftar Aset TI", title: "Daftar Aset Teknologi Informasi", desc: "Sistem inventarisasi dan manajemen aset perangkat keras TI, monitoring masa pakai, pemantauan kondisi perangkat, serta ekspor laporan resmi Bidang APTIKA.", icon: Box, group: "aset" },
   { path: "/smki/formulir-daftar-aset-virtualisasi", label: "Daftar Aset Virtualisasi", title: "Daftar Aset Virtualisasi", desc: "Inventarisasi server fisik dan instance virtualisasi, alamat IP/hostname, spesifikasi, pemilik, klasifikasi keamanan, serta ekspor dokumen .", icon: Server, group: "aset" },
   { path: "/smki/daftar-penyedia", label: "Daftar Penyedia", title: "Formulir Daftar Penyedia Barang/Jasa", desc: "Inventarisasi dan verifikasi rekanan penyedia barang/jasa TI, ruang lingkup pekerjaan, kontak vendor, serta status berita acara sesuai standar .", icon: Building2, group: "aset" },
@@ -98,4 +110,21 @@ export const SMKI_MODULES: SmkiModule[] = [
 
 /** Modul per grup, terurut A–Z (localeCompare id). */
 export const modulesByGroup = (group: SmkiGroupId): SmkiModule[] =>
-  SMKI_MODULES.filter((m) => m.group === group).sort((a, b) => a.label.localeCompare(b.label, "id"));
+  SMKI_MODULES.filter((m) => m.group === group).sort((a, b) =>
+    a.label.localeCompare(b.label, "id")
+  );
+
+const ALL_SMKI_ITEMS = [SMKI_OVERVIEW, ...SMKI_MODULES];
+
+export function getActiveSmkiItem(pathname: string) {
+  const isDaftarAsetAlias = pathname.startsWith("/smki/daftar-aset-ti");
+  return (
+    ALL_SMKI_ITEMS.find((item) =>
+      item.path === "/smki"
+        ? pathname === item.path
+        : pathname === item.path ||
+          pathname.startsWith(`${item.path}/`) ||
+          (item.path === "/daftar-aset-ti" && isDaftarAsetAlias)
+    ) || ALL_SMKI_ITEMS[0]
+  );
+}

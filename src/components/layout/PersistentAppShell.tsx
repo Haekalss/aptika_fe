@@ -1,0 +1,111 @@
+"use client";
+
+import React, {
+  Suspense,
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useState,
+} from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useSessionIdentity } from "@/hooks/useSessionIdentity";
+import {
+  ALL_DASHBOARD_CARDS,
+  type DashboardCardItem,
+} from "@/components/dashboard/dashboardFeedService";
+import { DashboardGlobalRail } from "@/components/dashboard/DashboardGlobalRail";
+import { LogoutConfirmModal } from "@/components/auth/LogoutConfirmModal";
+import { isPersistentWorkspaceRoute } from "@/components/dashboard/moduleNavConfig";
+import { PageTransition } from "@/components/ui/PageTransition";
+
+interface PersistentShellContextValue {
+  openMobileRail: () => void;
+  setCustomSidebarCards: (cards: DashboardCardItem[] | null) => void;
+}
+
+const PersistentShellContext = createContext<PersistentShellContextValue>({
+  openMobileRail: () => {},
+  setCustomSidebarCards: () => {},
+});
+
+export function usePersistentShell() {
+  return useContext(PersistentShellContext);
+}
+
+export function PersistentAppShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname() || "";
+  const router = useRouter();
+  const { mounted, isSuperAdmin, hasServicePermission, performLogout } =
+    useSessionIdentity();
+
+  const [mobileRailOpen, setMobileRailOpen] = useState(false);
+  const [logoutModalOpen, setLogoutModalOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [customSidebarCards, setCustomSidebarCards] = useState<
+    DashboardCardItem[] | null
+  >(null);
+
+  const handleConfirmLogout = useCallback(async () => {
+    setLoggingOut(true);
+    await performLogout();
+    setLoggingOut(false);
+    setLogoutModalOpen(false);
+  }, [performLogout]);
+
+  const defaultAllowedCards = useMemo(() => {
+    if (!mounted) return ALL_DASHBOARD_CARDS;
+    if (isSuperAdmin) return ALL_DASHBOARD_CARDS;
+    return ALL_DASHBOARD_CARDS.filter(
+      (c) =>
+        c.code === "DATA_MASTER" ||
+        c.code === "WHATSAPP_BOT" ||
+        hasServicePermission(c.code)
+    );
+  }, [mounted, isSuperAdmin, hasServicePermission]);
+
+  const activeCards = customSidebarCards ?? defaultAllowedCards;
+  const openMobileRail = useCallback(() => setMobileRailOpen(true), []);
+
+  const contextValue = useMemo(
+    () => ({
+      openMobileRail,
+      setCustomSidebarCards,
+    }),
+    [openMobileRail]
+  );
+
+  if (!isPersistentWorkspaceRoute(pathname)) {
+    return <PageTransition>{children}</PageTransition>;
+  }
+
+  return (
+    <PersistentShellContext.Provider value={contextValue}>
+      <div className="min-h-dvh w-full flex bg-[#EEF2F7] text-[#0F172A]">
+        <Suspense fallback={null}>
+          <DashboardGlobalRail
+            cards={activeCards}
+            mobileOpen={mobileRailOpen}
+            onCloseMobile={() => setMobileRailOpen(false)}
+            onNavigate={(path) => router.push(path)}
+            onLogout={() => setLogoutModalOpen(true)}
+          />
+        </Suspense>
+
+        <div
+          key={pathname}
+          className="page-enter-transition flex-1 min-w-0 flex flex-col bg-[#EEF2F7]"
+        >
+          {children}
+        </div>
+      </div>
+
+      <LogoutConfirmModal
+        isOpen={logoutModalOpen}
+        loading={loggingOut}
+        onCancel={() => setLogoutModalOpen(false)}
+        onConfirm={handleConfirmLogout}
+      />
+    </PersistentShellContext.Provider>
+  );
+}

@@ -70,7 +70,7 @@ export function CustomSelect({
             : "border-[#CBD5E1] hover:border-[#94A3B8]"
         }`}
       >
-        <span className={`truncate ${selected ? "text-[#0F172A] font-medium" : "text-[#94A3B8]"}`}>
+        <span className={`truncate ${selected ? "text-[#0F172A] font-medium" : "text-[#64748B]"}`}>
           {selected ? selected.label : placeholder}
         </span>
         <ChevronDown
