@@ -3,6 +3,7 @@ import "./globals.css";
 import ToastProvider from "@/components/ui/Toast";
 import { QueryProvider } from "@/components/providers/QueryProvider";
 import { ThemeProvider } from "@/components/providers/ThemeProvider";
+import { PageTransition } from "@/components/ui/PageTransition";
 import NavBotWidget from "@/components/nav-bot/NavBotWidget";
 
 export const metadata: Metadata = {
@@ -20,7 +21,7 @@ export default function RootLayout({
       <body className="antialiased bg-[#f8fafc] text-slate-800" suppressHydrationWarning>
         <QueryProvider>
           <ThemeProvider>
-            {children}
+            <PageTransition>{children}</PageTransition>
             <NavBotWidget />
             <ToastProvider />
           </ThemeProvider>
