@@ -111,16 +111,15 @@ export default function Home() {
               className="absolute inset-0 bg-gradient-to-t from-[#08173D]/95 via-[#0F2A6B]/55 to-[#08173D]/40 pointer-events-none"
             />
 
+            {/* Top-Left Primary App Logo (APTIKA) */}
             <div className="relative z-10 flex items-center gap-3">
-              <div className="w-11 h-11 rounded-2xl bg-white/95 shadow-sm flex items-center justify-center p-1.5">
-                <img
-                  src="/logo-jabar.png"
-                  alt="Lambang Provinsi Jawa Barat"
-                  width={32}
-                  height={32}
-                  className="w-full h-full object-contain"
-                />
-              </div>
+              <img
+                src="/logo-aptika.png"
+                alt="Logo APTIKA Tools"
+                width={36}
+                height={36}
+                className="w-9 h-9 rounded-xl object-cover shadow-md"
+              />
             </div>
 
             <div className="relative z-10 max-w-[310px]">
@@ -129,9 +128,20 @@ export default function Home() {
                 <span className="w-5 h-1 rounded-full bg-[#00A859]" />
                 <span className="w-3.5 h-1 rounded-full bg-[#FACC15]" />
               </div>
-              <p className="text-xs font-medium text-white/85 mb-1.5 tracking-wide">
-                Diskominfo Provinsi Jawa Barat
-              </p>
+              <div className="flex items-center gap-2 mb-2">
+                <div className="w-6 h-6 rounded-full bg-white/95 p-0.5 shadow-sm flex items-center justify-center shrink-0">
+                  <img
+                    src="/logo-jabar.png"
+                    alt="Lambang Provinsi Jawa Barat"
+                    width={18}
+                    height={18}
+                    className="w-full h-full object-contain"
+                  />
+                </div>
+                <p className="text-xs font-medium text-white/90 tracking-wide">
+                  Diskominfo Provinsi Jawa Barat
+                </p>
+              </div>
               <h2 className="text-2xl xl:text-[26px] font-bold text-white leading-[1.22] tracking-tight">
                 Akses cepat ruang kerja digital terpadu
               </h2>
@@ -150,11 +160,11 @@ export default function Home() {
             <div className="w-full max-w-[360px] mx-auto">
               <div className="flex items-center gap-2.5 mb-4">
                 <img
-                  src="/logo-jabar.png"
-                  alt="Lambang Provinsi Jawa Barat"
+                  src="/logo-aptika.png"
+                  alt="Logo APTIKA Tools"
                   width={28}
                   height={28}
-                  className="w-7 h-7 object-contain lg:hidden"
+                  className="w-7 h-7 rounded-lg object-cover lg:hidden"
                 />
                 <div className="flex items-center gap-1" aria-hidden="true">
                   <span className="w-5 h-1.5 rounded-full bg-[#1B3B82]" />

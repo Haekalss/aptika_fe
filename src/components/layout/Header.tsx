@@ -104,15 +104,26 @@ export default function Header({ title, subtitle, showBrand = false }: HeaderPro
           onClick={() => runGuardedNavigation(() => router.push("/dashboard"))}
           title="Kembali ke Beranda"
         >
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#0b2146] via-[#163868] to-[#1d4ed8] flex items-center justify-center text-white font-extrabold text-sm shadow-md group-hover:scale-105 transition-transform">
-            A
-          </div>
+          <img
+            src="/logo-aptika.png"
+            alt="Logo APTIKA Tools"
+            width={36}
+            height={36}
+            className="w-9 h-9 rounded-xl object-cover shadow-md group-hover:scale-105 transition-transform"
+          />
           <div className="flex flex-col leading-tight">
             <span className="text-[13px] font-extrabold text-slate-800 dark:text-white tracking-wider group-hover:text-blue-700 dark:group-hover:text-blue-400 transition-colors">
               APTIKA TOOLS
             </span>
-            <span className="text-[9px] font-bold text-slate-400 tracking-widest uppercase">
-              Diskominfo Jawa Barat
+            <span className="inline-flex items-center gap-1 text-[9px] font-bold text-slate-400 tracking-widest uppercase">
+              <img
+                src="/logo-jabar.png"
+                alt="Lambang Provinsi Jawa Barat"
+                width={11}
+                height={11}
+                className="w-[11px] h-[11px] object-contain shrink-0"
+              />
+              <span>Diskominfo Jawa Barat</span>
             </span>
           </div>
         </div>
