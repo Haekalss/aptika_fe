@@ -80,6 +80,47 @@ body {
   transform: translateY(-2px);
 }
 
+@keyframes loginBuildingPan {
+  0% {
+    object-position: 50% 55%;
+    transform: scale(1.07);
+  }
+  100% {
+    object-position: 70% 55%;
+    transform: scale(1.04);
+  }
+}
+
+.login-building-pan {
+  animation: loginBuildingPan 10s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes pageEnterFadeSlide {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.page-enter-transition {
+  animation: pageEnterFadeSlide 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-building-pan {
+    animation: none;
+    object-position: 70% 55%;
+    transform: scale(1.04);
+  }
+  .page-enter-transition {
+    animation: none;
+  }
+}
+
 /* Global Print Styles */
 @media print {
   @page {
