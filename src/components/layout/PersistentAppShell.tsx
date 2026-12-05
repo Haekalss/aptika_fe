@@ -37,7 +37,7 @@ export function PersistentAppShell({ children }: { children: React.ReactNode }) 
   const pathname = usePathname() || "";
   const router = useRouter();
   const { mounted, isSuperAdmin, hasServicePermission, performLogout } =
-    useSessionIdentity();
+    useSessionIdentity({ autoFetch: true });
 
   const [mobileRailOpen, setMobileRailOpen] = useState(false);
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
