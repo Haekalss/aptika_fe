@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
-import Header from "@/components/layout/Header";
-import Sidebar from "@/components/layout/Sidebar";
+import { ModuleWorkspaceShell } from "@/components/layout/ModuleWorkspaceShell";
 import Avatar from "@/components/ui/Avatar";
 import { showToast } from "@/components/ui/Toast";
 import { getProfile, updateProfile, updatePassword } from "@/services/api";
@@ -270,71 +269,14 @@ export default function ProfilePage() {
     : (avatarPreview || currentUser?.avatar_url || currentUser?.avatar);
 
   return (
-    <div className="flex h-screen bg-[#F8FAFC] text-slate-800 overflow-hidden font-sans">
-      <Sidebar />
-
-      <main className="flex-1 flex flex-col min-w-0 overflow-y-auto p-4 sm:p-6 lg:p-8 space-y-6">
-        <Header 
-          title="Profil Saya" 
-          subtitle="Pengaturan dan pengelolaan data informasi pribadi pengguna" 
-          showBrand={false} 
-        />
+    <ModuleWorkspaceShell
+      title="Profil Saya"
+      subtitle="Pengaturan dan pengelolaan data informasi pribadi pengguna"
+    >
+      <div className="space-y-6 font-sans">
 
         <div className="max-w-4xl w-full mx-auto space-y-6">
           {/* Profile Overview Card */}
-          <div className="bg-white/80 backdrop-blur-md border border-slate-200/80 rounded-2xl p-6 shadow-sm flex flex-col sm:flex-row items-center sm:items-start gap-6 relative overflow-hidden">
-            <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/5 rounded-full blur-2xl pointer-events-none" />
-            
-            {/* Avatar container with hover camera icon */}
-            <div className="relative group cursor-pointer" onClick={() => fileInputRef.current?.click()}>
-              <Avatar name={name || currentUser?.name || "User"} src={currentAvatarSrc} size="xl" />
-              <div className="absolute inset-0 bg-black/40 rounded-full flex items-center justify-center text-white opacity-0 group-hover:opacity-100 transition-opacity">
-                <Camera size={20} />
-              </div>
-              <div className="absolute bottom-0 right-0 bg-blue-600 border-2 border-white text-white p-1 rounded-full shadow-sm">
-                <User size={12} />
-              </div>
-            </div>
-
-            <div className="flex-1 text-center sm:text-left space-y-2">
-              <div className="flex flex-col sm:flex-row sm:items-center gap-2 justify-center sm:justify-start">
-                <h2 className="text-xl font-bold text-slate-800">
-                  {name || currentUser?.name || "Memuat..."}
-                </h2>
-                <span className={`inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full ${
-                  currentUser?.role === "admin" 
-                    ? "bg-purple-100 text-purple-700 border border-purple-200" 
-                    : "bg-blue-100 text-blue-700 border border-blue-200"
-                }`}>
-                  <Shield size={12} />
-                  {currentUser?.role === "admin" ? "Administrator" : "User / Member"}
-                </span>
-              </div>
-
-              <p className="text-sm text-slate-500 flex items-center justify-center sm:justify-start gap-1.5">
-                <Mail size={14} className="text-slate-400" />
-                {email || currentUser?.email || "Belum diatur"}
-              </p>
-
-              {(position || phone) && (
-                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-4 pt-1 text-xs text-slate-600">
-                  {position && (
-                    <span className="flex items-center gap-1 bg-slate-100 px-2.5 py-1 rounded-md">
-                      <Briefcase size={12} className="text-blue-500" />
-                      {position}
-                    </span>
-                  )}
-                  {phone && (
-                    <span className="flex items-center gap-1 bg-slate-100 px-2.5 py-1 rounded-md">
-                      <Phone size={12} className="text-emerald-500" />
-                      {phone}
-                    </span>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
-
           {/* Form Perubahan Profil */}
           <div className="bg-white/80 backdrop-blur-md border border-slate-200/80 rounded-2xl p-6 sm:p-8 shadow-sm space-y-6">
             <div>
@@ -670,7 +612,7 @@ export default function ProfilePage() {
             </form>
           </div>
         </div>
-      </main>
-    </div>
+      </div>
+    </ModuleWorkspaceShell>
   );
 }

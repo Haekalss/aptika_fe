@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AlertCircle, ArrowLeft, CheckCircle2, GraduationCap } from "lucide-react";
+import { AlertCircle, CheckCircle2, GraduationCap } from "lucide-react";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { createMagang, getBidangs } from "@/services/api";
 
@@ -158,7 +158,7 @@ export function MagangRegistrationPanel({
     <section
       aria-label="Formulir Pendaftaran Magang"
       aria-hidden={!isOpen}
-      className={`absolute inset-0 bg-white rounded-[28px] p-6 sm:p-8 lg:px-10 lg:py-7 flex flex-col justify-between overflow-y-auto transition-opacity duration-300 ${
+      className={`absolute inset-0 bg-white rounded-[24px] p-5 sm:p-6 flex flex-col justify-between overflow-y-auto scrollbar-hide transition-opacity duration-300 ${
         isOpen
           ? "opacity-100 pointer-events-auto"
           : "opacity-0 pointer-events-none select-none"
@@ -166,7 +166,7 @@ export function MagangRegistrationPanel({
     >
       {/* Step 1: Top Header Bar */}
       <div
-        className={`flex items-center justify-between gap-4 pb-4 border-b border-[#E2E8F0] shrink-0 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`flex items-center justify-between gap-4 pb-3 border-b border-[#E2E8F0] shrink-0 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           isOpen
             ? "translate-y-0 opacity-100 delay-[110ms]"
             : "translate-y-3 opacity-0 delay-0"
@@ -185,22 +185,12 @@ export function MagangRegistrationPanel({
             </p>
           </div>
         </div>
-
-        <button
-          type="button"
-          tabIndex={isOpen ? 0 : -1}
-          onClick={handleBack}
-          className="h-9 px-3.5 rounded-xl bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#1E293B] text-xs font-semibold transition-colors inline-flex items-center gap-1.5 cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B3B82]"
-        >
-          <ArrowLeft size={15} aria-hidden="true" />
-          <span>Kembali ke Login</span>
-        </button>
       </div>
 
       {success ? (
         <div className="my-auto text-center py-8 space-y-4">
           <div className="w-16 h-16 rounded-full bg-[#DCFCE7] text-[#008444] flex items-center justify-center mx-auto">
-            <CheckCircle2 size={34} aria-hidden="true" />
+            <CheckCircle2 size={32} aria-hidden="true" />
           </div>
           <h3 className="text-xl font-extrabold text-[#0F172A]">
             Pendaftaran Berhasil Dikirim
@@ -407,19 +397,27 @@ export function MagangRegistrationPanel({
               value={formData.keterangan}
               onChange={(e) => setFormData({ ...formData, keterangan: e.target.value })}
               className="w-full border border-[#CBD5E1] rounded-xl px-3 py-2 text-sm text-[#0F172A] focus:border-[#1B3B82] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1B3B82]/20 resize-none"
-              rows={2}
+              rows={1}
               placeholder="Catatan tambahan jika diperlukan"
             />
           </div>
 
-          {/* Step 6: Footer Action (Single primary CTA — no redundant Cancel button) */}
+          {/* Step 6: Footer Action (Batal + Kirim Pendaftaran) */}
           <div
-            className={`flex items-center justify-end pt-3 border-t border-[#E2E8F0] transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            className={`flex items-center justify-end gap-2.5 pt-3 border-t border-[#E2E8F0] transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
               isOpen
                 ? "translate-y-0 opacity-100 delay-[450ms]"
                 : "translate-y-4 opacity-0 delay-0"
             }`}
           >
+            <button
+              type="button"
+              onClick={handleBack}
+              tabIndex={isOpen ? 0 : -1}
+              className="px-5 h-10 bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#334155] text-xs font-semibold rounded-xl transition-colors cursor-pointer"
+            >
+              Batal
+            </button>
             <button
               type="submit"
               disabled={submitting}

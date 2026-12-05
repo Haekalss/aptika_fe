@@ -1,6 +1,6 @@
 "use client";
 
-import MainLayout from "@/components/layout/MainLayout";
+import { ModuleWorkspaceShell } from "@/components/layout/ModuleWorkspaceShell";
 
 export default function MasterLayout({
   children,
@@ -8,12 +8,11 @@ export default function MasterLayout({
   children: React.ReactNode;
 }) {
   return (
-    <MainLayout
+    <ModuleWorkspaceShell
       title="Data Master Sistem"
       subtitle="Kelola referensi sentral kode rekening, alat angkutan, daftar pegawai, dan master NDA"
-      hideSidebar={true}
     >
       {children}
-    </MainLayout>
+    </ModuleWorkspaceShell>
   );
 }

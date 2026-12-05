@@ -1,6 +1,6 @@
 "use client";
 
-import MainLayout from "@/components/layout/MainLayout";
+import { ModuleWorkspaceShell } from "@/components/layout/ModuleWorkspaceShell";
 
 export default function ManajemenTugasDigitalLayout({
   children,
@@ -8,12 +8,11 @@ export default function ManajemenTugasDigitalLayout({
   children: React.ReactNode;
 }) {
   return (
-    <MainLayout
+    <ModuleWorkspaceShell
       title="Manajemen Tugas Digital"
-      subtitle="Kelola proyek, pelacakan tugas, dan kolaborasi tim Aptika"
-      hideSidebar={true}
+      subtitle="Kelola proyek, pelacakan tugas, dan kolaborasi tim"
     >
       {children}
-    </MainLayout>
+    </ModuleWorkspaceShell>
   );
 }

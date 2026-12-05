@@ -35,10 +35,26 @@ function toTimestamp(rawDate: any, fallbackOffsetMs: number): number {
   return ts || Date.now() - fallbackOffsetMs;
 }
 
+export interface DashboardKpiCounts {
+  suratDanRfc: number;
+  tugasDigital: number;
+  pesertaMagang: number;
+  keamananSmki: number;
+}
+
+export interface WeeklyActivityPoint {
+  label: string;
+  suratRfc: number;
+  tugasMagang: number;
+  keamanan: number;
+}
+
 export async function fetchLiveDashboardFeedData(): Promise<{
   activities: DashboardActivityItem[];
   announcements: DashboardAnnouncementItem[];
   moduleStats: Record<string, string>;
+  counts: DashboardKpiCounts;
+  weeklySeries: WeeklyActivityPoint[];
 }> {
   const [notifRes, ndRes, ptRes, krRes, mgRes, taskRes, tiRes] = await Promise.allSettled([
     api.get("/task-management/notifications").then((r) => r.data?.data || r.data || []),
@@ -88,6 +104,10 @@ export async function fetchLiveDashboardFeedData(): Promise<{
   });
 
   const ptList = ptRes.status === "fulfilled" ? extractArray(ptRes.value) : [];
+  const ptCount =
+    ptRes.status === "fulfilled"
+      ? Number(ptRes.value?.meta?.total ?? ptList.length) || 0
+      : 0;
   ptList.slice(0, 2).forEach((item: any, idx: number) => {
     const rawDate = item.created_at || item.updated_at || item.tanggal;
     feed.push({
@@ -103,6 +123,10 @@ export async function fetchLiveDashboardFeedData(): Promise<{
   });
 
   const krList = krRes.status === "fulfilled" ? extractArray(krRes.value) : [];
+  const krCount =
+    krRes.status === "fulfilled"
+      ? Number(krRes.value?.meta?.total ?? krList.length) || 0
+      : 0;
   krList.slice(0, 2).forEach((item: any, idx: number) => {
     const rawDate = item.created_at || item.updated_at || item.tanggal;
     feed.push({
@@ -168,6 +192,35 @@ export async function fetchLiveDashboardFeedData(): Promise<{
 
   feed.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
 
+  // Build real 8-week activity buckets from fetched records' timestamps
+  const nowMs = Date.now();
+  const weekMs = 7 * 24 * 60 * 60 * 1000;
+  const bucketCount = 8;
+  const weeklySeries: WeeklyActivityPoint[] = Array.from({ length: bucketCount }, (_, i) => ({
+    label: `Mg 0${i + 1}`,
+    suratRfc: 0,
+    tugasMagang: 0,
+    keamanan: 0,
+  }));
+
+  const addBucket = (rawDate: any, field: "suratRfc" | "tugasMagang" | "keamanan") => {
+    if (!rawDate) return;
+    const t = new Date(rawDate).getTime();
+    if (!t || Number.isNaN(t)) return;
+    const weeksAgo = Math.floor((nowMs - t) / weekMs);
+    if (weeksAgo >= 0 && weeksAgo < bucketCount) {
+      const idx = bucketCount - 1 - weeksAgo;
+      weeklySeries[idx][field] += 1;
+    }
+  };
+
+  ndList.forEach((it: any) => addBucket(it.created_at || it.tanggal_surat, "suratRfc"));
+  tiList.forEach((it: any) => addBucket(it.created_at || it.tanggal_pengajuan, "suratRfc"));
+  taskList.forEach((it: any) => addBucket(it.created_at || it.updated_at, "tugasMagang"));
+  mgList.forEach((it: any) => addBucket(it.created_at || it.tgl_mulai_magang, "tugasMagang"));
+  ptList.forEach((it: any) => addBucket(it.created_at || it.tanggal, "keamanan"));
+  krList.forEach((it: any) => addBucket(it.created_at || it.tanggal, "keamanan"));
+
   const todayStr = new Date().toLocaleDateString("id-ID", {
     day: "numeric",
     month: "long",
@@ -176,11 +229,21 @@ export async function fetchLiveDashboardFeedData(): Promise<{
 
   return {
     activities: feed.slice(0, 10),
+    counts: {
+      suratDanRfc: ndCount + tiCount,
+      tugasDigital: totalTaskCount,
+      pesertaMagang: totalMagangCount,
+      keamananSmki: ptCount + krCount,
+    },
+    weeklySeries,
     moduleStats: {
-      "administrasi-surat": `${ndCount + tiCount} dokumen`,
-      magang: `${activeMagangCount} aktif`,
-      "manajemen-tugas-digital": `${totalTaskCount} proyek`,
-      "whatsapp-bot": "Online",
+      "administrasi-surat": `${ndCount + tiCount} dokumen tercatat`,
+      magang: `${activeMagangCount} peserta aktif (${totalMagangCount} total)`,
+      "manajemen-tugas-digital": `${totalTaskCount} papan tugas aktif`,
+      "iki-report": "Rekap kinerja bidang",
+      smki: `${ptCount + krCount} laporan uji & advis`,
+      "data-master": "Referensi data terpusat",
+      "whatsapp-bot": "Layanan bot terhubung",
     },
     announcements: [
       {
