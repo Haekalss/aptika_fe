@@ -9,6 +9,11 @@ import NavBotWidget from "@/components/nav-bot/NavBotWidget";
 export const metadata: Metadata = {
   title: "APTIKA Tools",
   description: "Rekap Data Aptika - Diskominfo Provinsi Jawa Barat",
+  icons: {
+    icon: "/logo-aptika.png",
+    shortcut: "/logo-aptika.png",
+    apple: "/logo-aptika.png",
+  },
 };
 
 export default function RootLayout({
