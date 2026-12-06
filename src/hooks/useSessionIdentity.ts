@@ -30,6 +30,8 @@ export function useSessionIdentity(options: SessionIdentityOptions = {}) {
   const {
     user,
     bidang,
+    services,
+    initialized,
     isAdminAptika,
     hasServicePermission,
     fetchProfile,
@@ -106,6 +108,8 @@ export function useSessionIdentity(options: SessionIdentityOptions = {}) {
 
   return {
     mounted,
+    initialized,
+    services,
     isSuperAdmin,
     isAdmin,
     fullName,

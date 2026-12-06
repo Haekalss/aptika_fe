@@ -46,8 +46,14 @@ export function PersistentAppShell({ children }: { children: React.ReactNode }) 
     pathname === "/form-perubahan-it" ||
     pathname.startsWith("/form-perubahan-it/");
 
-  const { mounted, isSuperAdmin, hasServicePermission, performLogout } =
-    useSessionIdentity({ autoFetch: !isPublicRoute });
+  const {
+    mounted,
+    initialized,
+    services,
+    isSuperAdmin,
+    hasServicePermission,
+    performLogout,
+  } = useSessionIdentity({ autoFetch: !isPublicRoute });
 
   const [mobileRailOpen, setMobileRailOpen] = useState(false);
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
@@ -64,15 +70,16 @@ export function PersistentAppShell({ children }: { children: React.ReactNode }) 
   }, [performLogout]);
 
   const defaultAllowedCards = useMemo(() => {
-    if (!mounted) return ALL_DASHBOARD_CARDS;
+    if (!mounted || !initialized) return ALL_DASHBOARD_CARDS;
     if (isSuperAdmin) return ALL_DASHBOARD_CARDS;
+    if (services.length === 0) return ALL_DASHBOARD_CARDS;
     return ALL_DASHBOARD_CARDS.filter(
       (c) =>
         c.code === "DATA_MASTER" ||
         c.code === "WHATSAPP_BOT" ||
         hasServicePermission(c.code)
     );
-  }, [mounted, isSuperAdmin, hasServicePermission]);
+  }, [mounted, initialized, services, isSuperAdmin, hasServicePermission]);
 
   const activeCards = customSidebarCards ?? defaultAllowedCards;
   const openMobileRail = useCallback(() => setMobileRailOpen(true), []);
