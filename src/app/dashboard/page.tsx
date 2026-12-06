@@ -24,12 +24,14 @@ import { usePersistentShell } from "@/components/layout/PersistentAppShell";
 
 function filterDashboardCards(
   mounted: boolean,
+  initialized: boolean,
+  servicesCount: number,
   isSuperAdmin: boolean,
   selectedBidangId: string,
   bidangMatrixList: BidangMatrixItem[],
   hasServicePermission: (code: string) => boolean
 ): DashboardCardItem[] {
-  if (!mounted) return ALL_DASHBOARD_CARDS;
+  if (!mounted || !initialized) return ALL_DASHBOARD_CARDS;
   if (isSuperAdmin) {
     if (selectedBidangId === "all") return ALL_DASHBOARD_CARDS;
     const targetBidang = bidangMatrixList.find(
@@ -42,6 +44,7 @@ function filterDashboardCards(
       return svc ? svc.is_enabled : true;
     });
   }
+  if (servicesCount === 0) return ALL_DASHBOARD_CARDS;
   return ALL_DASHBOARD_CARDS.filter(
     (c) =>
       c.code === "DATA_MASTER" ||
@@ -55,6 +58,8 @@ export default function Homepage() {
   const { openMobileRail, setCustomSidebarCards } = usePersistentShell();
   const {
     mounted,
+    initialized,
+    services,
     isSuperAdmin,
     isAdmin,
     fullName,
@@ -133,6 +138,8 @@ export default function Homepage() {
     () =>
       filterDashboardCards(
         mounted,
+        initialized,
+        services.length,
         isSuperAdmin,
         selectedBidangId,
         bidangMatrixList,
@@ -140,6 +147,8 @@ export default function Homepage() {
       ),
     [
       mounted,
+      initialized,
+      services,
       isSuperAdmin,
       selectedBidangId,
       bidangMatrixList,
