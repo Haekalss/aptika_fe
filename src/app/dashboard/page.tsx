@@ -2,24 +2,22 @@
 
 import { useEffect, useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { SearchInputBox } from "@/components/atomic";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { useSessionIdentity } from "@/hooks/useSessionIdentity";
 import { api } from "@/services/api";
 import {
   ALL_DASHBOARD_CARDS,
-  INITIAL_ACTIVITIES,
-  INITIAL_ANNOUNCEMENTS,
   fetchLiveDashboardFeedData,
   type BidangMatrixItem,
-  type DashboardActivityItem,
-  type DashboardAnnouncementItem,
   type DashboardCardItem,
-  type DashboardKpiCounts,
+  type DashboardDomainCounts,
+  type DashboardWorkItem,
+  type WeeklyActivityPoint,
+  type WorkbenchDomainKey,
 } from "@/components/dashboard/dashboardFeedService";
 import { DashboardTopBar } from "@/components/dashboard/DashboardTopBar";
-import { DashboardKpiRow } from "@/components/dashboard/DashboardKpiRow";
-import { DashboardActivityPanel } from "@/components/dashboard/DashboardActivityPanel";
+import { DashboardWorkbench } from "@/components/dashboard/DashboardWorkbench";
+import { DashboardTrendCard } from "@/components/dashboard/DashboardTrendCard";
 import { usePersistentShell } from "@/components/layout/PersistentAppShell";
 
 function filterDashboardCards(
@@ -53,6 +51,14 @@ function filterDashboardCards(
   );
 }
 
+const EMPTY_DOMAIN_ITEMS: Record<WorkbenchDomainKey, DashboardWorkItem[]> = {
+  prioritas: [],
+  surat: [],
+  proyek: [],
+  keamanan: [],
+  magang: [],
+};
+
 export default function Homepage() {
   const router = useRouter();
   const { openMobileRail, setCustomSidebarCards } = usePersistentShell();
@@ -69,7 +75,6 @@ export default function Homepage() {
     hasServicePermission,
   } = useSessionIdentity({ autoFetch: true });
 
-  const [searchQuery, setSearchQuery] = useState("");
   const [selectedBidangId, setSelectedBidangId] = useState<string>("all");
   const [bidangMatrixList, setBidangMatrixList] = useState<BidangMatrixItem[]>(
     []
@@ -77,31 +82,45 @@ export default function Homepage() {
   const [matrixLoaded, setMatrixLoaded] = useState(false);
   const matrixLoading = isSuperAdmin && !matrixLoaded;
 
-  const [liveActivities, setLiveActivities] =
-    useState<DashboardActivityItem[]>(INITIAL_ACTIVITIES);
-  const [liveAnnouncements, setLiveAnnouncements] =
-    useState<DashboardAnnouncementItem[]>(INITIAL_ANNOUNCEMENTS);
-  const [counts, setCounts] = useState<DashboardKpiCounts>({
-    suratDanRfc: 0,
-    tugasDigital: 0,
-    pesertaMagang: 0,
-    keamananSmki: 0,
+  const [itemsByDomain, setItemsByDomain] =
+    useState<Record<WorkbenchDomainKey, DashboardWorkItem[]>>(
+      EMPTY_DOMAIN_ITEMS
+    );
+  const [weeklySeries, setWeeklySeries] = useState<WeeklyActivityPoint[]>([]);
+  const [counts, setCounts] = useState<DashboardDomainCounts>({
+    prioritas: 0,
+    surat: 0,
+    proyek: 0,
+    keamanan: 0,
+    magang: 0,
+    magangAktif: 0,
   });
   const [refreshKey, setRefreshKey] = useState(0);
-  const [feedLoading, setFeedLoading] = useState(false);
+  const [feedLoading, setFeedLoading] = useState(true);
+  const [feedLoadedOnce, setFeedLoadedOnce] = useState(false);
+  const [feedError, setFeedError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
     const loadFeed = async () => {
-      if (active) setFeedLoading(true);
+      if (active) {
+        setFeedLoading(true);
+        setFeedError(null);
+      }
       try {
         const result = await fetchLiveDashboardFeedData();
         if (!active) return;
-        if (result.activities.length > 0) setLiveActivities(result.activities);
-        setLiveAnnouncements(result.announcements);
+        setItemsByDomain(result.itemsByDomain);
+        setWeeklySeries(result.weeklySeries);
         setCounts(result.counts);
+        setFeedLoadedOnce(true);
       } catch (e) {
-        console.error("Gagal memuat aktivitas terbaru dashboard:", e);
+        console.error("Gagal memuat data dashboard:", e);
+        if (active) {
+          setFeedError(
+            "Koneksi ke layanan data sedang terganggu. Periksa jaringan lalu muat ulang."
+          );
+        }
       } finally {
         if (active) setFeedLoading(false);
       }
@@ -169,17 +188,19 @@ export default function Homepage() {
     })),
   ];
 
+  const isInitialLoading = feedLoading && !feedLoadedOnce;
+
   return (
-    <div className="flex-1 min-w-0 flex flex-col bg-[#EEF2F7]">
+    <div className="flex-1 min-w-0 flex flex-col bg-[#0E2454]">
       <DashboardTopBar
+        title="Dashboard"
         fullName={fullName}
         roleLabel={roleLabel}
         unitName={unitName}
         avatarUrl={avatarUrl}
         isAdmin={isAdmin}
         isSuperAdmin={isSuperAdmin}
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
+        showSearch={false}
         selectedBidangId={selectedBidangId}
         bidangOptions={bidangOptions}
         matrixLoading={matrixLoading}
@@ -190,15 +211,10 @@ export default function Homepage() {
         onOpenProfile={() => router.push("/profile")}
       />
 
-      <main className="flex-1 px-4 sm:px-6 lg:px-7 py-6 space-y-6 max-w-[1360px] w-full mx-auto">
-        <div className="flex flex-col sm:flex-row gap-2.5 md:hidden">
-          <SearchInputBox
-            value={searchQuery}
-            onChange={setSearchQuery}
-            variant="mobile"
-          />
+      <div className="flex-1 min-w-0 bg-[#EEF2F7] lg:rounded-tl-[24px] shadow-[inset_0_1px_0_rgba(255,255,255,0.75)]">
+        <main className="px-4 sm:px-6 lg:px-7 py-6 space-y-5 max-w-[1360px] w-full mx-auto">
           {isSuperAdmin && (
-            <div className="sm:w-[220px]">
+            <div className="xl:hidden max-w-xs">
               <CustomSelect
                 id="mobile-bidang-select"
                 value={selectedBidangId}
@@ -208,20 +224,22 @@ export default function Homepage() {
               />
             </div>
           )}
-        </div>
 
-        <DashboardKpiRow
-          counts={counts}
-          onNavigate={(path) => router.push(path)}
-        />
+          <DashboardWorkbench
+            itemsByDomain={itemsByDomain}
+            counts={counts}
+            loading={isInitialLoading}
+            error={feedError}
+            onRetry={() => setRefreshKey((k) => k + 1)}
+            onNavigate={(path) => router.push(path)}
+          />
 
-        <DashboardActivityPanel
-          activities={liveActivities}
-          announcements={liveAnnouncements}
-          searchQuery={searchQuery}
-          onResetSearch={() => setSearchQuery("")}
-        />
-      </main>
+          <DashboardTrendCard
+            weeklySeries={weeklySeries}
+            loading={isInitialLoading}
+          />
+        </main>
+      </div>
     </div>
   );
 }

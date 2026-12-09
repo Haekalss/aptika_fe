@@ -44,7 +44,7 @@ export function ModuleWorkspaceShell({
   }
 
   return (
-    <div className="flex-1 min-w-0 flex flex-col bg-[#EEF2F7] text-[#0F172A]">
+    <div className="flex-1 min-w-0 flex flex-col bg-[#0E2454] text-[#0F172A]">
       <DashboardTopBar
         title={title}
         subtitle={subtitle}
@@ -59,9 +59,11 @@ export function ModuleWorkspaceShell({
         onOpenProfile={() => router.push("/profile")}
       />
 
-      <main className="flex-1 px-4 sm:px-6 lg:px-7 py-6 max-w-[1440px] w-full mx-auto">
-        {children}
-      </main>
+      <div className="flex-1 min-w-0 bg-[#EEF2F7] lg:rounded-tl-[24px] shadow-[inset_0_1px_0_rgba(255,255,255,0.75)]">
+        <main className="px-4 sm:px-6 lg:px-7 py-6 max-w-[1440px] w-full mx-auto">
+          {children}
+        </main>
+      </div>
     </div>
   );
 }
