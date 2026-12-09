@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import {
   Users,
   UserCheck,
@@ -8,7 +9,6 @@ import {
   ShieldCheck,
   ToggleRight,
   Search,
-  Filter,
   ChevronLeft,
   ChevronRight,
   Eye,
@@ -18,11 +18,25 @@ import {
   Monitor,
   User,
   Info,
+  AlertCircle,
+  Building2,
+  ClipboardList,
+  ArrowRight,
 } from "lucide-react";
+import { SurfaceCard } from "@/components/atomic";
+import { CustomSelect, type SelectOption } from "@/components/ui/CustomSelect";
 import { api } from "@/services/api";
-import { useAuthStore } from "@/store/useAuthStore";
+import { useSessionIdentity } from "@/hooks/useSessionIdentity";
 
-// ─── Types ───────────────────────────────────────────────────────────────────
+interface BidangStat {
+  bidang_id: number;
+  bidang_name: string;
+  bidang_code: string;
+  total: number;
+  active: number;
+  inactive: number;
+  admins: number;
+}
 
 interface Stats {
   total_users: number;
@@ -32,15 +46,7 @@ interface Stats {
   active_services: number;
   total_services: number;
   is_super_admin: boolean;
-  per_bidang?: {
-    bidang_id: number;
-    bidang_name: string;
-    bidang_code: string;
-    total: number;
-    active: number;
-    inactive: number;
-    admins: number;
-  }[];
+  per_bidang?: BidangStat[];
 }
 
 interface AuditEntry {
@@ -54,410 +60,818 @@ interface AuditEntry {
   causer: { id: number; name: string; email: string } | null;
 }
 
-// ─── Constants ────────────────────────────────────────────────────────────────
+type AdminWorkbenchTab = "audit" | "bidang";
 
-const ACTION_STYLES: Record<string, string> = {
-  create:         "bg-emerald-500/15 text-emerald-400 border-emerald-500/30",
-  update:         "bg-blue-500/15    text-blue-400    border-blue-500/30",
-  delete:         "bg-red-500/15     text-red-400     border-red-500/30",
-  toggle:         "bg-purple-500/15  text-purple-400  border-purple-500/30",
-  reset_password: "bg-amber-500/15   text-amber-400   border-amber-500/30",
-  impersonate:    "bg-cyan-500/15    text-cyan-400    border-cyan-500/30",
-  force_logout:   "bg-orange-500/15  text-orange-400  border-orange-500/30",
+const ACTION_BADGE_STYLES: Record<string, string> = {
+  create: "bg-[#E7F6EE] text-[#006B37] border-[#BBF7D0]",
+  update: "bg-[#EEF3FA] text-[#0E2454] border-[#CBD5E1]",
+  delete: "bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]",
+  toggle: "bg-[#F3E8FF] text-[#6B21A8] border-[#E9D5FF]",
+  reset_password: "bg-[#FEF3C7] text-[#92400E] border-[#FDE68A]",
+  impersonate: "bg-[#E0F2FE] text-[#075985] border-[#BAE6FD]",
+  force_logout: "bg-[#FFEDD5] text-[#9A3412] border-[#FED7AA]",
 };
 
-// ─── StatCard Component ───────────────────────────────────────────────────────
+const ACTION_OPTIONS: SelectOption[] = [
+  { value: "", label: "Semua Aksi" },
+  { value: "create", label: "CREATE" },
+  { value: "update", label: "UPDATE" },
+  { value: "delete", label: "DELETE" },
+  { value: "toggle", label: "TOGGLE" },
+  { value: "reset_password", label: "RESET PASSWORD" },
+  { value: "impersonate", label: "IMPERSONATE" },
+  { value: "force_logout", label: "FORCE LOGOUT" },
+];
 
-function StatCard({
+function MetricCard({
   icon: Icon,
   label,
   value,
-  color,
-  bg,
+  hint,
+  iconBg,
+  iconColor,
 }: {
   icon: React.ElementType;
   label: string;
   value: number | string;
-  color: string;
-  bg: string;
+  hint?: string;
+  iconBg: string;
+  iconColor: string;
 }) {
   return (
-    <div className="bg-white dark:bg-[#0b1630] border border-slate-200 dark:border-slate-800/80 rounded-2xl p-5 flex items-center gap-4 shadow-sm transition-colors duration-200">
-      <div className={`w-11 h-11 rounded-xl ${bg} flex items-center justify-center flex-shrink-0`}>
-        <Icon size={20} className={color} />
+    <SurfaceCard className="border-[#DCE4F0] shadow-[0_4px_16px_rgba(14,36,84,0.04)] p-4 flex items-start justify-between gap-3">
+      <div className="min-w-0">
+        <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#526077] truncate">
+          {label}
+        </p>
+        <p className="mt-1.5 text-2xl font-extrabold text-[#0E2454] tabular-nums tracking-tight leading-none">
+          {value}
+        </p>
+        {hint && (
+          <p className="mt-1.5 text-[11px] font-medium text-[#526077] truncate">
+            {hint}
+          </p>
+        )}
       </div>
-      <div>
-        <p className="text-xs text-slate-500 font-medium">{label}</p>
-        <p className={`text-2xl font-extrabold ${color}`}>{value}</p>
-      </div>
-    </div>
+      <span
+        className={`w-10 h-10 rounded-xl ${iconBg} ${iconColor} flex items-center justify-center shrink-0`}
+      >
+        <Icon size={18} aria-hidden="true" />
+      </span>
+    </SurfaceCard>
   );
 }
 
-// ─── Main Page ────────────────────────────────────────────────────────────────
-
 export default function AdminDashboardPage() {
-  const { user, bidang, isAdminAptika, fetchProfile } = useAuthStore();
-  
-  const isSuperAdmin =
-    isAdminAptika ||
-    (user?.role === "admin" && (bidang?.code === "APTIKA" || (user as any)?.bidang_id === 3));
+  const { isSuperAdmin } = useSessionIdentity({ autoFetch: false });
 
-  // Stats
-  const [stats, setStats]       = useState<Stats | null>(null);
+  const [stats, setStats] = useState<Stats | null>(null);
   const [statsLoading, setStatsLoading] = useState(true);
+  const [statsError, setStatsError] = useState<string | null>(null);
+  const [statsRefreshKey, setStatsRefreshKey] = useState(0);
 
-  // Audit Logs
-  const [logs, setLogs]               = useState<AuditEntry[]>([]);
+  const [activeTab, setActiveTab] = useState<AdminWorkbenchTab>("audit");
+
+  const [logs, setLogs] = useState<AuditEntry[]>([]);
   const [logsLoading, setLogsLoading] = useState(true);
-  const [search, setSearch]           = useState("");
+  const [logsError, setLogsError] = useState<string | null>(null);
+  const [logsRefreshKey, setLogsRefreshKey] = useState(0);
+  const [search, setSearch] = useState("");
   const [actionFilter, setActionFilter] = useState("");
-  const [currentPage, setCurrentPage]   = useState(1);
-  const [lastPage, setLastPage]         = useState(1);
-  const [selectedLog, setSelectedLog]   = useState<AuditEntry | null>(null);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [lastPage, setLastPage] = useState(1);
+  const [selectedLog, setSelectedLog] = useState<AuditEntry | null>(null);
 
-  const fetchStats = useCallback(async () => {
+  useEffect(() => {
+    let active = true;
+    api
+      .get("/admin/stats")
+      .then((res) => {
+        if (!active) return;
+        setStats(res.data);
+        setStatsError(null);
+      })
+      .catch(() => {
+        if (!active) return;
+        setStatsError(
+          "Gagal memuat ringkasan statistik sistem. Coba muat ulang."
+        );
+      })
+      .finally(() => {
+        if (active) setStatsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [statsRefreshKey]);
+
+  useEffect(() => {
+    if (!isSuperAdmin) return;
+    let active = true;
+
+    const params: Record<string, string | number> = {
+      page: currentPage,
+      per_page: 20,
+    };
+    if (search.trim()) params.search = search.trim();
+    if (actionFilter) params.action = actionFilter;
+
+    api
+      .get("/admin/audit-logs", { params })
+      .then((res) => {
+        if (!active) return;
+        setLogs(Array.isArray(res.data?.data) ? res.data.data : []);
+        setLastPage(res.data?.last_page ?? 1);
+        setLogsError(null);
+      })
+      .catch(() => {
+        if (!active) return;
+        setLogsError("Gagal memuat riwayat audit log administrator.");
+      })
+      .finally(() => {
+        if (active) setLogsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isSuperAdmin, currentPage, search, actionFilter, logsRefreshKey]);
+
+  useEffect(() => {
+    if (!selectedLog) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSelectedLog(null);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [selectedLog]);
+
+  const handleRefreshStats = () => {
     setStatsLoading(true);
-    try {
-      const res = await api.get("/admin/stats");
-      setStats(res.data);
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setStatsLoading(false);
-    }
-  }, []);
+    setStatsError(null);
+    setStatsRefreshKey((k) => k + 1);
+  };
 
-  const fetchLogs = useCallback(async () => {
+  const handleRefreshLogs = () => {
     setLogsLoading(true);
-    try {
-      const params: Record<string, string | number> = {
-        page: currentPage,
-        per_page: 20,
-      };
-      if (search)       params.search = search;
-      if (actionFilter) params.action = actionFilter;
+    setLogsError(null);
+    setLogsRefreshKey((k) => k + 1);
+  };
 
-      const res = await api.get("/admin/audit-logs", { params });
-      setLogs(res.data.data);
-      setLastPage(res.data.last_page ?? 1);
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setLogsLoading(false);
-    }
-  }, [currentPage, search, actionFilter]);
-
-  useEffect(() => {
-    fetchProfile();
-    fetchStats();
-  }, [fetchProfile, fetchStats]);
-
-  useEffect(() => {
-    if (isSuperAdmin) {
-      fetchLogs();
-    }
-  }, [isSuperAdmin, fetchLogs]);
+  const perBidangList = stats?.per_bidang ?? [];
 
   return (
-    <div className="space-y-8">
-      {/* Page Header */}
-      <div>
-        <h1 className="text-xl font-extrabold text-slate-800 dark:text-white">Dashboard Admin</h1>
-        <p className="text-sm text-slate-500 mt-1">
-          Ringkasan statistik sistem dan riwayat aktivitas administrator.
-        </p>
-      </div>
-
-      {/* Stat Cards */}
+    <div className="space-y-5">
+      {/* KPI Metric Strip */}
       {statsLoading ? (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {[...Array(4)].map((_, i) => (
-            <div key={i} className="h-20 bg-slate-200 dark:bg-slate-800/40 rounded-2xl animate-pulse" />
+        <div
+          className={`grid grid-cols-2 gap-4 ${
+            isSuperAdmin ? "sm:grid-cols-3 lg:grid-cols-5" : "lg:grid-cols-4"
+          }`}
+        >
+          {Array.from({ length: isSuperAdmin ? 5 : 4 }).map((_, idx) => (
+            <div
+              key={idx}
+              className="h-[100px] rounded-2xl bg-white border border-[#DCE4F0] animate-pulse"
+            />
           ))}
         </div>
+      ) : statsError ? (
+        <SurfaceCard className="border-[#FECACA] bg-[#FEF2F2] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <AlertCircle
+              size={18}
+              aria-hidden="true"
+              className="text-[#B91C1C] shrink-0"
+            />
+            <p className="text-xs font-semibold text-[#991B1B]">{statsError}</p>
+          </div>
+          <button
+            type="button"
+            onClick={handleRefreshStats}
+            className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-xl bg-white border border-[#FECACA] text-[#991B1B] hover:bg-[#FEE2E2] text-xs font-bold cursor-pointer shrink-0 transition-colors"
+          >
+            <RefreshCw size={13} aria-hidden="true" />
+            <span>Coba Lagi</span>
+          </button>
+        </SurfaceCard>
       ) : stats ? (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <StatCard icon={Users}      label="Total Pengguna"    value={stats.total_users}    color="text-blue-600 dark:text-blue-400"    bg="bg-blue-50 dark:bg-blue-500/15" />
-          <StatCard icon={UserCheck}  label="Pengguna Aktif"    value={stats.active_users}   color="text-emerald-600 dark:text-emerald-400" bg="bg-emerald-50 dark:bg-emerald-500/15" />
-          <StatCard icon={UserX}      label="Pengguna Nonaktif" value={stats.inactive_users}  color="text-red-600 dark:text-red-400"     bg="bg-red-50 dark:bg-red-500/15" />
-          <StatCard icon={ShieldCheck}label="Total Admin"       value={stats.admin_count}    color="text-violet-600 dark:text-violet-400"  bg="bg-violet-50 dark:bg-violet-500/15" />
+        <div
+          className={`grid grid-cols-2 gap-4 ${
+            isSuperAdmin ? "sm:grid-cols-3 lg:grid-cols-5" : "lg:grid-cols-4"
+          }`}
+        >
+          <MetricCard
+            icon={Users}
+            label="Total Pengguna"
+            value={stats.total_users}
+            hint="Seluruh akun terdaftar"
+            iconBg="bg-[#EEF3FA]"
+            iconColor="text-[#1B3B82]"
+          />
+          <MetricCard
+            icon={UserCheck}
+            label="Pengguna Aktif"
+            value={stats.active_users}
+            hint="Dapat mengakses sistem"
+            iconBg="bg-[#E7F6EE]"
+            iconColor="text-[#006B37]"
+          />
+          <MetricCard
+            icon={UserX}
+            label="Pengguna Nonaktif"
+            value={stats.inactive_users}
+            hint="Akses dinonaktifkan"
+            iconBg="bg-[#FEF2F2]"
+            iconColor="text-[#B91C1C]"
+          />
+          <MetricCard
+            icon={ShieldCheck}
+            label="Total Admin"
+            value={stats.admin_count}
+            hint="Pengelola unit kerja"
+            iconBg="bg-[#EEF3FA]"
+            iconColor="text-[#0E2454]"
+          />
           {isSuperAdmin && (
-            <div className="col-span-2 lg:col-span-4">
-              <StatCard
-                icon={ToggleRight}
-                label="Layanan Aktif (Global)"
-                value={`${stats.active_services} / ${stats.total_services}`}
-                color="text-cyan-600 dark:text-cyan-400"
-                bg="bg-cyan-50 dark:bg-cyan-500/15"
-              />
-            </div>
+            <MetricCard
+              icon={ToggleRight}
+              label="Layanan Aktif"
+              value={`${stats.active_services}/${stats.total_services}`}
+              hint="Modul lintas bidang"
+              iconBg="bg-[#E7F6EE]"
+              iconColor="text-[#006B37]"
+            />
           )}
         </div>
       ) : null}
 
-      {/* Per-Bidang Table (Super Admin Only) */}
-      {isSuperAdmin && stats?.per_bidang && (
-        <div className="bg-white dark:bg-[#0b1630] border border-slate-200 dark:border-slate-800/80 rounded-2xl overflow-hidden shadow-sm transition-colors duration-200">
-          <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800/60 bg-slate-50/50 dark:bg-transparent">
-            <h3 className="text-sm font-bold text-slate-800 dark:text-white">Statistik Per Bidang</h3>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead>
-                <tr className="border-b border-slate-200 dark:border-slate-800/60 text-slate-500 bg-slate-50/80 dark:bg-slate-900/30 text-left">
-                  {["Bidang", "Total", "Aktif", "Nonaktif", "Admin"].map((h) => (
-                    <th key={h} className="px-5 py-3 font-semibold uppercase tracking-wider">{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {stats.per_bidang.map((b) => (
-                  <tr key={b.bidang_id} className="border-b border-slate-100 dark:border-slate-800/40 hover:bg-slate-50/80 dark:hover:bg-slate-800/20 transition-colors">
-                    <td className="px-5 py-3.5">
-                      <p className="font-semibold text-slate-800 dark:text-slate-300">{b.bidang_name}</p>
-                      <p className="text-slate-500 text-[10px]">{b.bidang_code}</p>
-                    </td>
-                    <td className="px-5 py-3.5 text-slate-800 dark:text-slate-300 font-bold">{b.total}</td>
-                    <td className="px-5 py-3.5"><span className="text-emerald-600 dark:text-emerald-400 font-semibold">{b.active}</span></td>
-                    <td className="px-5 py-3.5"><span className="text-red-600 dark:text-red-400 font-semibold">{b.inactive}</span></td>
-                    <td className="px-5 py-3.5"><span className="text-violet-600 dark:text-violet-400 font-semibold">{b.admins}</span></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
+      {/* Super Admin Workbench: Audit Trail Log + Statistik Per Bidang */}
+      {isSuperAdmin ? (
+        <SurfaceCard
+          as="section"
+          aria-label="Pengawasan Sistem Administrator"
+          className="border-[#DCE4F0] shadow-[0_6px_22px_rgba(14,36,84,0.06)]"
+        >
+          {/* Row 1: Title + Filters */}
+          <div className="px-4 sm:px-5 pt-4 pb-3 border-b border-[#F1F5F9] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h1 className="text-sm font-extrabold text-[#0E2454] tracking-tight">
+                Pengawasan Sistem
+              </h1>
+              <p className="text-[11px] font-medium text-[#526077] mt-0.5">
+                Riwayat aktivitas administrator dan sebaran pengguna lintas unit
+                kerja
+              </p>
+            </div>
 
-      {/* Audit Log Table (Super Admin Only) */}
-      {isSuperAdmin && (
-        <div className="bg-white dark:bg-[#0b1630] border border-slate-200 dark:border-slate-800/80 rounded-2xl overflow-hidden shadow-sm transition-colors duration-200">
-          {/* Header & Filters */}
-          <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800/60 bg-slate-50/50 dark:bg-transparent flex flex-wrap items-center gap-3">
-            <h3 className="text-sm font-bold text-slate-800 dark:text-white mr-auto">Audit Trail Log</h3>
+            {activeTab === "audit" ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative flex-1 sm:flex-initial sm:w-[230px]">
+                  <label htmlFor="audit-search" className="sr-only">
+                    Cari keterangan audit log
+                  </label>
+                  <Search
+                    size={14}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#526077]"
+                  />
+                  <input
+                    id="audit-search"
+                    type="search"
+                    value={search}
+                    onChange={(e) => {
+                      setSearch(e.target.value);
+                      setCurrentPage(1);
+                      setLogsLoading(true);
+                    }}
+                    placeholder="Cari keterangan log..."
+                    className="w-full h-9 pl-9 pr-8 rounded-xl bg-[#F8FAFC] border border-[#DCE4F0] text-xs font-medium text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:bg-white focus:border-[#1B3B82] focus:ring-2 focus:ring-[#1B3B82]/15 transition-colors"
+                  />
+                  {search && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearch("");
+                        setCurrentPage(1);
+                        setLogsLoading(true);
+                      }}
+                      aria-label="Bersihkan pencarian"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full hover:bg-[#E2E8F0] text-[#526077] flex items-center justify-center cursor-pointer"
+                    >
+                      <X size={12} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
 
+                <div className="w-[170px]">
+                  <CustomSelect
+                    id="audit-action-filter"
+                    value={actionFilter}
+                    options={ACTION_OPTIONS}
+                    onChange={(val) => {
+                      setActionFilter(val);
+                      setCurrentPage(1);
+                      setLogsLoading(true);
+                    }}
+                  />
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleRefreshLogs}
+                  aria-label="Muat ulang audit log"
+                  title="Muat ulang audit log"
+                  className="w-9 h-9 rounded-xl bg-[#F8FAFC] hover:bg-[#EEF3FA] border border-[#DCE4F0] text-[#0E2454] flex items-center justify-center cursor-pointer transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B3B82]"
+                >
+                  <RefreshCw
+                    size={14}
+                    aria-hidden="true"
+                    className={logsLoading ? "animate-spin" : ""}
+                  />
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={handleRefreshStats}
+                className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-[#F8FAFC] hover:bg-[#EEF3FA] border border-[#DCE4F0] text-[#0E2454] text-xs font-bold cursor-pointer transition-colors w-fit"
+              >
+                <RefreshCw
+                  size={13}
+                  aria-hidden="true"
+                  className={statsLoading ? "animate-spin" : ""}
+                />
+                <span>Muat Ulang</span>
+              </button>
+            )}
+          </div>
+
+          {/* Row 2: Clean Underline Tabs (matching DashboardWorkbench) */}
+          <div
+            role="tablist"
+            aria-label="Kategori Pengawasan Admin"
+            className="px-4 sm:px-5 bg-[#F8FAFC]/70 border-b border-[#DCE4F0] flex flex-wrap items-center gap-x-1 gap-y-1"
+          >
             <button
-              onClick={fetchLogs}
-              className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/60 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-all shadow-sm"
-              title="Refresh"
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "audit"}
+              onClick={() => setActiveTab("audit")}
+              className={`relative min-h-[42px] px-3 py-2 text-xs font-bold inline-flex items-center gap-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1B3B82] ${
+                activeTab === "audit"
+                  ? "text-[#0E2454]"
+                  : "text-[#526077] hover:text-[#0E2454]"
+              }`}
             >
-              <RefreshCw size={14} />
+              <ClipboardList
+                size={14}
+                aria-hidden="true"
+                className={
+                  activeTab === "audit" ? "text-[#1B3B82]" : "text-[#64748B]"
+                }
+              />
+              <span>Audit Trail Log</span>
+              {activeTab === "audit" && (
+                <span
+                  aria-hidden="true"
+                  className="absolute left-2 right-2 bottom-0 h-[2.5px] rounded-full bg-[#0E2454]"
+                />
+              )}
             </button>
 
-            {/* Search */}
-            <div className="relative">
-              <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
-              <input
-                value={search}
-                onChange={(e) => { setSearch(e.target.value); setCurrentPage(1); }}
-                placeholder="Cari keterangan..."
-                className="pl-8 pr-3 py-2 text-xs rounded-xl bg-slate-100 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/60 text-slate-800 dark:text-slate-300 placeholder:text-slate-400 dark:placeholder:text-slate-600 focus:outline-none focus:border-red-500/50 w-48 shadow-sm"
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "bidang"}
+              onClick={() => setActiveTab("bidang")}
+              className={`relative min-h-[42px] px-3 py-2 text-xs font-bold inline-flex items-center gap-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1B3B82] ${
+                activeTab === "bidang"
+                  ? "text-[#0E2454]"
+                  : "text-[#526077] hover:text-[#0E2454]"
+              }`}
+            >
+              <Building2
+                size={14}
+                aria-hidden="true"
+                className={
+                  activeTab === "bidang" ? "text-[#1B3B82]" : "text-[#64748B]"
+                }
               />
-            </div>
-
-            {/* Action Filter */}
-            <div className="relative">
-              <Filter size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
-              <select
-                value={actionFilter}
-                onChange={(e) => { setActionFilter(e.target.value); setCurrentPage(1); }}
-                className="pl-8 pr-4 py-2 text-xs rounded-xl bg-slate-100 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/60 text-slate-800 dark:text-slate-300 focus:outline-none focus:border-red-500/50 appearance-none shadow-sm cursor-pointer"
-              >
-                <option value="">Semua Aksi</option>
-                {Object.keys(ACTION_STYLES).map((a) => (
-                  <option key={a} value={a}>{a.replace(/_/g, " ").toUpperCase()}</option>
-                ))}
-              </select>
-            </div>
+              <span>Statistik Per Bidang</span>
+              {perBidangList.length > 0 && (
+                <span
+                  className={`px-1.5 py-0.5 rounded-md text-[10px] font-extrabold tabular-nums ${
+                    activeTab === "bidang"
+                      ? "bg-[#0E2454] text-white"
+                      : "bg-[#E2E8F0] text-[#334155]"
+                  }`}
+                >
+                  {perBidangList.length}
+                </span>
+              )}
+              {activeTab === "bidang" && (
+                <span
+                  aria-hidden="true"
+                  className="absolute left-2 right-2 bottom-0 h-[2.5px] rounded-full bg-[#0E2454]"
+                />
+              )}
+            </button>
           </div>
 
-          {/* Table */}
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead>
-                <tr className="border-b border-slate-200 dark:border-slate-800/60 text-slate-500 bg-slate-50/80 dark:bg-slate-900/30 text-left">
-                  {["Waktu", "Admin", "Aksi", "Keterangan", "IP Address", ""].map((h, i) => (
-                    <th key={i} className="px-5 py-3 font-semibold uppercase tracking-wider">{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {logsLoading ? (
-                  <tr>
-                    <td colSpan={6} className="text-center py-12 text-slate-400">
-                      Memuat data...
-                    </td>
+          {/* Tab Panel: Audit Trail Log */}
+          {activeTab === "audit" && (
+            <>
+              {logsError ? (
+                <div className="px-5 py-12 text-center space-y-3">
+                  <AlertCircle
+                    size={24}
+                    aria-hidden="true"
+                    className="text-[#B91C1C] mx-auto"
+                  />
+                  <p className="text-xs font-semibold text-[#991B1B]">
+                    {logsError}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleRefreshLogs}
+                    className="inline-flex items-center gap-1.5 min-h-[38px] px-4 rounded-xl bg-[#0E2454] hover:bg-[#1B3B82] text-white text-xs font-bold cursor-pointer transition-colors"
+                  >
+                    <RefreshCw size={13} aria-hidden="true" />
+                    <span>Muat Ulang</span>
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-xs">
+                      <thead>
+                        <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-[#526077] text-left">
+                          <th className="px-5 py-3 font-bold uppercase tracking-wider text-[11px]">
+                            Waktu
+                          </th>
+                          <th className="px-5 py-3 font-bold uppercase tracking-wider text-[11px]">
+                            Admin
+                          </th>
+                          <th className="px-5 py-3 font-bold uppercase tracking-wider text-[11px]">
+                            Aksi
+                          </th>
+                          <th className="px-5 py-3 font-bold uppercase tracking-wider text-[11px]">
+                            Keterangan
+                          </th>
+                          <th className="px-5 py-3 font-bold uppercase tracking-wider text-[11px]">
+                            IP Address
+                          </th>
+                          <th className="px-5 py-3 font-bold uppercase tracking-wider text-[11px] text-right">
+                            Detail
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#F1F5F9]">
+                        {logsLoading ? (
+                          Array.from({ length: 5 }).map((_, i) => (
+                            <tr key={i}>
+                              <td colSpan={6} className="px-5 py-3.5">
+                                <div className="h-5 rounded-lg bg-[#F1F5F9] animate-pulse" />
+                              </td>
+                            </tr>
+                          ))
+                        ) : logs.length === 0 ? (
+                          <tr>
+                            <td
+                              colSpan={6}
+                              className="px-5 py-14 text-center text-[#526077]"
+                            >
+                              <p className="text-sm font-bold text-[#0E2454]">
+                                Belum ada riwayat aktivitas
+                              </p>
+                              <p className="text-xs text-[#526077] mt-1">
+                                {search || actionFilter
+                                  ? "Tidak ada log yang cocok dengan pencarian atau filter aksi saat ini."
+                                  : "Aktivitas perubahan sistem oleh administrator akan tercatat otomatis di sini."}
+                              </p>
+                            </td>
+                          </tr>
+                        ) : (
+                          logs.map((log) => (
+                            <tr
+                              key={log.id}
+                              className="hover:bg-[#F8FAFC] transition-colors"
+                            >
+                              <td className="px-5 py-3.5 text-[#526077] whitespace-nowrap tabular-nums">
+                                {new Date(log.created_at).toLocaleString(
+                                  "id-ID",
+                                  {
+                                    dateStyle: "short",
+                                    timeStyle: "short",
+                                  }
+                                )}
+                              </td>
+                              <td className="px-5 py-3.5">
+                                <p className="font-bold text-[#0F172A]">
+                                  {log.causer?.name ?? "-"}
+                                </p>
+                                <p className="text-[#526077] text-[11px]">
+                                  {log.causer?.email ?? "-"}
+                                </p>
+                              </td>
+                              <td className="px-5 py-3.5 whitespace-nowrap">
+                                <span
+                                  className={`inline-flex px-2.5 py-0.5 rounded-full border text-[10px] font-bold uppercase tracking-wide ${
+                                    ACTION_BADGE_STYLES[log.action] ??
+                                    "bg-[#F1F5F9] text-[#475569] border-[#CBD5E1]"
+                                  }`}
+                                >
+                                  {log.action.replace(/_/g, " ")}
+                                </span>
+                              </td>
+                              <td className="px-5 py-3.5 text-[#334155] max-w-xs">
+                                <p className="truncate font-medium">
+                                  {log.description || "-"}
+                                </p>
+                              </td>
+                              <td className="px-5 py-3.5 text-[#526077] font-mono text-[11px] whitespace-nowrap">
+                                {log.ip_address || "-"}
+                              </td>
+                              <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedLog(log)}
+                                  className="inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-lg bg-[#EEF3FA] hover:bg-[#0E2454] text-[#0E2454] hover:text-white text-[11px] font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B3B82]"
+                                >
+                                  <Eye size={13} aria-hidden="true" />
+                                  <span>Detail</span>
+                                </button>
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* Pagination Footer */}
+                  <div className="flex items-center justify-between px-5 py-3.5 border-t border-[#E2E8F0] bg-[#F8FAFC]/60">
+                    <span className="text-xs font-medium text-[#526077] tabular-nums">
+                      Halaman{" "}
+                      <strong className="text-[#0E2454]">{currentPage}</strong>{" "}
+                      dari{" "}
+                      <strong className="text-[#0E2454]">{lastPage}</strong>
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        aria-label="Halaman sebelumnya"
+                        disabled={currentPage <= 1 || logsLoading}
+                        onClick={() => {
+                          setCurrentPage((p) => Math.max(1, p - 1));
+                          setLogsLoading(true);
+                        }}
+                        className="w-9 h-9 rounded-xl bg-white border border-[#DCE4F0] text-[#0E2454] hover:bg-[#EEF3FA] disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center transition-colors cursor-pointer"
+                      >
+                        <ChevronLeft size={15} aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Halaman berikutnya"
+                        disabled={currentPage >= lastPage || logsLoading}
+                        onClick={() => {
+                          setCurrentPage((p) => Math.min(lastPage, p + 1));
+                          setLogsLoading(true);
+                        }}
+                        className="w-9 h-9 rounded-xl bg-white border border-[#DCE4F0] text-[#0E2454] hover:bg-[#EEF3FA] disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center transition-colors cursor-pointer"
+                      >
+                        <ChevronRight size={15} aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+                </>
+              )}
+            </>
+          )}
+
+          {/* Tab Panel: Statistik Per Bidang */}
+          {activeTab === "bidang" && (
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-[#526077] text-left">
+                    <th className="px-5 py-3 font-bold uppercase tracking-wider text-[11px]">
+                      Bidang / Unit Kerja
+                    </th>
+                    <th className="px-5 py-3 font-bold uppercase tracking-wider text-[11px]">
+                      Total
+                    </th>
+                    <th className="px-5 py-3 font-bold uppercase tracking-wider text-[11px]">
+                      Aktif
+                    </th>
+                    <th className="px-5 py-3 font-bold uppercase tracking-wider text-[11px]">
+                      Nonaktif
+                    </th>
+                    <th className="px-5 py-3 font-bold uppercase tracking-wider text-[11px]">
+                      Admin
+                    </th>
                   </tr>
-                ) : logs.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="text-center py-12 text-slate-400">
-                      Belum ada riwayat aktivitas.
-                    </td>
-                  </tr>
-                ) : (
-                  logs.map((log) => (
-                    <tr
-                      key={log.id}
-                      className="border-b border-slate-100 dark:border-slate-800/40 hover:bg-slate-50/80 dark:hover:bg-slate-800/25 transition-colors"
-                    >
-                      <td className="px-5 py-3.5 text-slate-500 whitespace-nowrap">
-                        {new Date(log.created_at).toLocaleString("id-ID", {
-                          dateStyle: "short",
-                          timeStyle: "short",
-                        })}
-                      </td>
-                      <td className="px-5 py-3.5">
-                        <p className="font-semibold text-slate-800 dark:text-slate-300">{log.causer?.name ?? "-"}</p>
-                        <p className="text-slate-500 text-[10px]">{log.causer?.email}</p>
-                      </td>
-                      <td className="px-5 py-3.5">
-                        <span
-                          className={`px-2 py-0.5 rounded-full border text-[10px] font-bold uppercase ${
-                            ACTION_STYLES[log.action] ??
-                            "bg-slate-500/15 text-slate-500 border-slate-500/30"
-                          }`}
-                        >
-                          {log.action.replace(/_/g, " ")}
-                        </span>
-                      </td>
-                      <td className="px-5 py-3.5 text-slate-700 dark:text-slate-400 max-w-xs">
-                        <p className="truncate font-medium">{log.description}</p>
-                      </td>
-                      <td className="px-5 py-3.5 text-slate-500 dark:text-slate-600 font-mono text-[10px]">
-                        {log.ip_address}
-                      </td>
-                      <td className="px-5 py-3.5">
-                        <button
-                          onClick={() => setSelectedLog(log)}
-                          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-700/60 hover:bg-cyan-50 dark:hover:bg-cyan-500/20 text-slate-600 dark:text-slate-400 hover:text-cyan-700 dark:hover:text-cyan-400 border border-slate-200 dark:border-slate-700 hover:border-cyan-400/40 transition-all text-[11px] font-semibold shadow-sm"
-                        >
-                          <Eye size={12} />
-                          <span>Detail</span>
-                        </button>
+                </thead>
+                <tbody className="divide-y divide-[#F1F5F9]">
+                  {statsLoading ? (
+                    Array.from({ length: 5 }).map((_, i) => (
+                      <tr key={i}>
+                        <td colSpan={5} className="px-5 py-3.5">
+                          <div className="h-5 rounded-lg bg-[#F1F5F9] animate-pulse" />
+                        </td>
+                      </tr>
+                    ))
+                  ) : perBidangList.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={5}
+                        className="px-5 py-12 text-center text-[#526077]"
+                      >
+                        Data statistik per bidang belum tersedia.
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Pagination */}
-          <div className="flex items-center justify-between px-5 py-4 border-t border-slate-200 dark:border-slate-800/60 bg-slate-50/50 dark:bg-transparent">
-            <span className="text-xs text-slate-500">
-              Halaman {currentPage} dari {lastPage}
+                  ) : (
+                    perBidangList.map((b) => (
+                      <tr
+                        key={b.bidang_id}
+                        className="hover:bg-[#F8FAFC] transition-colors"
+                      >
+                        <td className="px-5 py-3.5">
+                          <div className="flex items-center gap-2.5">
+                            <span className="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-[#EEF3FA] text-[#0E2454] border border-[#CBD5E1]">
+                              {b.bidang_code}
+                            </span>
+                            <span className="font-bold text-[#0F172A]">
+                              {b.bidang_name}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="px-5 py-3.5 font-extrabold text-[#0E2454] tabular-nums">
+                          {b.total}
+                        </td>
+                        <td className="px-5 py-3.5 font-bold text-[#006B37] tabular-nums">
+                          {b.active}
+                        </td>
+                        <td className="px-5 py-3.5 font-bold text-[#B91C1C] tabular-nums">
+                          {b.inactive}
+                        </td>
+                        <td className="px-5 py-3.5 font-bold text-[#1B3B82] tabular-nums">
+                          {b.admins}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </SurfaceCard>
+      ) : (
+        /* Admin Bidang Clean Notice Card */
+        <SurfaceCard className="border-[#DCE4F0] shadow-[0_6px_22px_rgba(14,36,84,0.06)] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3.5 min-w-0">
+            <span className="w-10 h-10 rounded-xl bg-[#FEF3C7] text-[#92400E] flex items-center justify-center shrink-0">
+              <Info size={18} aria-hidden="true" />
             </span>
-            <div className="flex items-center gap-2">
-              <button
-                disabled={currentPage <= 1}
-                onClick={() => setCurrentPage((p) => p - 1)}
-                className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/60 text-slate-600 dark:text-slate-400 disabled:opacity-30 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors shadow-sm"
-              >
-                <ChevronLeft size={14} />
-              </button>
-              <button
-                disabled={currentPage >= lastPage}
-                onClick={() => setCurrentPage((p) => p + 1)}
-                className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/60 text-slate-600 dark:text-slate-400 disabled:opacity-30 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors shadow-sm"
-              >
-                <ChevronRight size={14} />
-              </button>
+            <div className="min-w-0">
+              <h2 className="text-sm font-extrabold text-[#0E2454]">
+                Ruang Kelola Admin Bidang
+              </h2>
+              <p className="text-xs text-[#526077] mt-1 leading-relaxed">
+                Audit Trail Log dan matriks layanan lintas unit kerja dikelola
+                oleh Super Admin. Anda dapat mengelola akun pegawai di unit
+                kerja Anda melalui menu Manajemen Pengguna.
+              </p>
             </div>
           </div>
-        </div>
+
+          <Link
+            href="/admin/users"
+            className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 rounded-xl bg-[#0E2454] hover:bg-[#1B3B82] text-white text-xs font-bold transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B3B82]"
+          >
+            <span>Buka Manajemen Pengguna</span>
+            <ArrowRight size={14} aria-hidden="true" />
+          </Link>
+        </SurfaceCard>
       )}
 
-      {/* Admin Bidang notice */}
-      {!isSuperAdmin && (
-        <div className="bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 rounded-2xl p-5 text-sm text-amber-800 dark:text-amber-400 shadow-sm">
-          <p className="font-semibold">Akses Terbatas</p>
-          <p className="text-xs mt-1 text-amber-700/80 dark:text-amber-400/70">
-            Audit Trail Log dan statistik global hanya tersedia untuk Super Admin (Admin Bidang Aptika).
-            Anda dapat mengelola pengguna di bidang Anda melalui menu{" "}
-            <a href="/admin/users" className="underline font-semibold">Manajemen Pengguna</a>.
-          </p>
-        </div>
-      )}
-
-      {/* Detail Modal */}
+      {/* Detail Audit Log Modal */}
       {selectedLog && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="audit-log-modal-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0E2454]/55 backdrop-blur-[2px] p-4"
           onClick={() => setSelectedLog(null)}
         >
           <div
-            className="bg-white dark:bg-[#0a1128] border border-slate-200 dark:border-slate-700/80 rounded-2xl w-full max-w-2xl shadow-2xl overflow-hidden transition-colors duration-200"
+            className="bg-white border border-[#DCE4F0] rounded-2xl w-full max-w-2xl shadow-2xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800/80 bg-slate-50 dark:bg-[#0b1630]">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-cyan-50 dark:bg-cyan-500/15 flex items-center justify-center border border-cyan-200 dark:border-transparent">
-                  <Info size={15} className="text-cyan-600 dark:text-cyan-400" />
-                </div>
-                <div>
-                  <h4 className="text-sm font-bold text-slate-800 dark:text-white">Detail Log #{selectedLog.id}</h4>
-                  <p className="text-[10px] text-slate-500">Riwayat aktivitas administrator</p>
+            <div className="flex items-center justify-between px-6 py-4 bg-[#0E2454] text-white">
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="w-9 h-9 rounded-xl bg-white/12 flex items-center justify-center shrink-0">
+                  <Info size={16} aria-hidden="true" className="text-[#FACC15]" />
+                </span>
+                <div className="min-w-0">
+                  <h2
+                    id="audit-log-modal-title"
+                    className="text-sm font-extrabold truncate"
+                  >
+                    Detail Log #{selectedLog.id}
+                  </h2>
+                  <p className="text-[11px] text-[#CBD5E1]">
+                    Riwayat aktivitas administrator
+                  </p>
                 </div>
               </div>
               <button
+                type="button"
                 onClick={() => setSelectedLog(null)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-700 transition-all"
+                aria-label="Tutup detail log"
+                className="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FACC15]"
               >
-                <X size={16} />
+                <X size={16} aria-hidden="true" />
               </button>
             </div>
 
             {/* Scrollable Body */}
-            <div className="p-6 space-y-5 max-h-[75vh] overflow-y-auto">
-
-              {/* Meta Info Grid */}
-              <div className="grid grid-cols-2 gap-3">
-                {/* Waktu */}
-                <div className="bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800/60 rounded-xl p-3.5 flex items-start gap-3">
-                  <Clock size={14} className="text-slate-400 dark:text-slate-500 mt-0.5 flex-shrink-0" />
+            <div className="p-6 space-y-4 max-h-[72vh] overflow-y-auto">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-3.5 flex items-start gap-3">
+                  <Clock
+                    size={15}
+                    aria-hidden="true"
+                    className="text-[#1B3B82] mt-0.5 shrink-0"
+                  />
                   <div>
-                    <p className="text-[10px] text-slate-500 font-semibold uppercase tracking-wider mb-0.5">Waktu</p>
-                    <p className="text-xs text-slate-800 dark:text-slate-300 font-semibold">
-                      {new Date(selectedLog.created_at).toLocaleString("id-ID", {
-                        dateStyle: "long",
-                        timeStyle: "medium",
-                      })}
+                    <p className="text-[10px] text-[#526077] font-bold uppercase tracking-wider">
+                      Waktu
+                    </p>
+                    <p className="text-xs text-[#0F172A] font-semibold mt-0.5 tabular-nums">
+                      {new Date(selectedLog.created_at).toLocaleString(
+                        "id-ID",
+                        {
+                          dateStyle: "long",
+                          timeStyle: "medium",
+                        }
+                      )}
                     </p>
                   </div>
                 </div>
 
-                {/* IP Address */}
-                <div className="bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800/60 rounded-xl p-3.5 flex items-start gap-3">
-                  <Monitor size={14} className="text-slate-400 dark:text-slate-500 mt-0.5 flex-shrink-0" />
+                <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-3.5 flex items-start gap-3">
+                  <Monitor
+                    size={15}
+                    aria-hidden="true"
+                    className="text-[#1B3B82] mt-0.5 shrink-0"
+                  />
                   <div>
-                    <p className="text-[10px] text-slate-500 font-semibold uppercase tracking-wider mb-0.5">IP Address</p>
-                    <p className="text-xs text-slate-800 dark:text-slate-300 font-mono font-semibold">
+                    <p className="text-[10px] text-[#526077] font-bold uppercase tracking-wider">
+                      IP Address
+                    </p>
+                    <p className="text-xs text-[#0F172A] font-mono font-semibold mt-0.5">
                       {selectedLog.ip_address || "-"}
                     </p>
                   </div>
                 </div>
 
-                {/* Admin */}
-                <div className="bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800/60 rounded-xl p-3.5 flex items-start gap-3">
-                  <User size={14} className="text-slate-400 dark:text-slate-500 mt-0.5 flex-shrink-0" />
-                  <div>
-                    <p className="text-[10px] text-slate-500 font-semibold uppercase tracking-wider mb-0.5">Admin</p>
-                    <p className="text-xs text-slate-900 dark:text-white font-bold">{selectedLog.causer?.name ?? "-"}</p>
-                    <p className="text-[10px] text-slate-500">{selectedLog.causer?.email ?? ""}</p>
+                <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-3.5 flex items-start gap-3">
+                  <User
+                    size={15}
+                    aria-hidden="true"
+                    className="text-[#1B3B82] mt-0.5 shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <p className="text-[10px] text-[#526077] font-bold uppercase tracking-wider">
+                      Admin
+                    </p>
+                    <p className="text-xs text-[#0F172A] font-bold mt-0.5 truncate">
+                      {selectedLog.causer?.name ?? "-"}
+                    </p>
+                    <p className="text-[11px] text-[#526077] truncate">
+                      {selectedLog.causer?.email ?? "-"}
+                    </p>
                   </div>
                 </div>
 
-                {/* Aksi */}
-                <div className="bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800/60 rounded-xl p-3.5 flex items-start gap-3">
-                  <ShieldCheck size={14} className="text-slate-400 dark:text-slate-500 mt-0.5 flex-shrink-0" />
+                <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-3.5 flex items-start gap-3">
+                  <ShieldCheck
+                    size={15}
+                    aria-hidden="true"
+                    className="text-[#1B3B82] mt-0.5 shrink-0"
+                  />
                   <div>
-                    <p className="text-[10px] text-slate-500 font-semibold uppercase tracking-wider mb-1.5">Jenis Aksi</p>
+                    <p className="text-[10px] text-[#526077] font-bold uppercase tracking-wider mb-1">
+                      Jenis Aksi
+                    </p>
                     <span
-                      className={`px-2.5 py-1 rounded-full border text-[10px] font-bold uppercase ${
-                        ACTION_STYLES[selectedLog.action] ??
-                        "bg-slate-500/15 text-slate-500 border-slate-500/30"
+                      className={`inline-flex px-2.5 py-0.5 rounded-full border text-[10px] font-bold uppercase ${
+                        ACTION_BADGE_STYLES[selectedLog.action] ??
+                        "bg-[#F1F5F9] text-[#475569] border-[#CBD5E1]"
                       }`}
                     >
                       {selectedLog.action.replace(/_/g, " ")}
@@ -466,54 +880,60 @@ export default function AdminDashboardPage() {
                 </div>
               </div>
 
-              {/* Keterangan */}
-              <div className="bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800/60 rounded-xl p-4">
-                <p className="text-[10px] text-slate-500 font-semibold uppercase tracking-wider mb-2">Keterangan</p>
-                <p className="text-sm text-slate-800 dark:text-slate-200 leading-relaxed font-medium">{selectedLog.description || "-"}</p>
+              <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-4">
+                <p className="text-[10px] text-[#526077] font-bold uppercase tracking-wider mb-1.5">
+                  Keterangan
+                </p>
+                <p className="text-xs text-[#0F172A] leading-relaxed font-medium">
+                  {selectedLog.description || "-"}
+                </p>
               </div>
 
-              {/* Old Values */}
-              {selectedLog.old_values && Object.keys(selectedLog.old_values).length > 0 && (
-                <div>
-                  <p className="text-[10px] font-bold text-red-500 dark:text-red-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-red-500 inline-block"></span>
-                    Nilai Sebelum Perubahan
-                  </p>
-                  <pre className="text-xs text-slate-800 dark:text-slate-300 bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900/30 rounded-xl p-4 overflow-x-auto max-h-48 font-mono leading-relaxed">
-                    {JSON.stringify(selectedLog.old_values, null, 2)}
-                  </pre>
-                </div>
-              )}
+              {selectedLog.old_values &&
+                Object.keys(selectedLog.old_values).length > 0 && (
+                  <div>
+                    <p className="text-[11px] font-bold text-[#B91C1C] uppercase tracking-wider mb-1.5">
+                      Nilai Sebelum Perubahan
+                    </p>
+                    <pre className="text-xs text-[#0F172A] bg-[#FEF2F2] border border-[#FECACA] rounded-xl p-4 overflow-x-auto max-h-48 font-mono leading-relaxed">
+                      {JSON.stringify(selectedLog.old_values, null, 2)}
+                    </pre>
+                  </div>
+                )}
 
-              {/* New Values */}
-              {selectedLog.new_values && Object.keys(selectedLog.new_values).length > 0 && (
-                <div>
-                  <p className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span>
-                    Nilai Sesudah Perubahan
-                  </p>
-                  <pre className="text-xs text-slate-800 dark:text-slate-300 bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-900/30 rounded-xl p-4 overflow-x-auto max-h-48 font-mono leading-relaxed">
-                    {JSON.stringify(selectedLog.new_values, null, 2)}
-                  </pre>
-                </div>
-              )}
+              {selectedLog.new_values &&
+                Object.keys(selectedLog.new_values).length > 0 && (
+                  <div>
+                    <p className="text-[11px] font-bold text-[#006B37] uppercase tracking-wider mb-1.5">
+                      Nilai Sesudah Perubahan
+                    </p>
+                    <pre className="text-xs text-[#0F172A] bg-[#E7F6EE] border border-[#BBF7D0] rounded-xl p-4 overflow-x-auto max-h-48 font-mono leading-relaxed">
+                      {JSON.stringify(selectedLog.new_values, null, 2)}
+                    </pre>
+                  </div>
+                )}
 
-              {/* No values notice */}
               {!selectedLog.old_values && !selectedLog.new_values && (
-                <div className="flex items-center gap-3 bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800/40 rounded-xl p-4">
-                  <Info size={15} className="text-slate-400 dark:text-slate-600 flex-shrink-0" />
-                  <p className="text-xs text-slate-500">
-                    Tidak ada data perubahan tersimpan untuk log ini. Aktivitas ini hanya tercatat sebagai log audit tanpa payload perubahan data.
+                <div className="flex items-center gap-3 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-4">
+                  <Info
+                    size={15}
+                    aria-hidden="true"
+                    className="text-[#526077] shrink-0"
+                  />
+                  <p className="text-xs text-[#526077]">
+                    Tidak ada payload perubahan data yang tersimpan untuk log
+                    audit ini.
                   </p>
                 </div>
               )}
             </div>
 
             {/* Modal Footer */}
-            <div className="px-6 py-4 border-t border-slate-200 dark:border-slate-800/60 bg-slate-50 dark:bg-[#0b1630]">
+            <div className="px-6 py-3.5 border-t border-[#E2E8F0] bg-[#F8FAFC] flex justify-end">
               <button
+                type="button"
                 onClick={() => setSelectedLog(null)}
-                className="w-full py-2 text-xs font-bold rounded-xl bg-slate-200 dark:bg-slate-700/60 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-300 dark:hover:text-white transition-colors"
+                className="min-h-[40px] px-5 rounded-xl bg-[#0E2454] hover:bg-[#1B3B82] text-white text-xs font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B3B82]"
               >
                 Tutup
               </button>

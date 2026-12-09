@@ -1,23 +1,37 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  getAdminUsers, createAdminUser, updateAdminUser, deleteAdminUser, getBidangs,
+  getAdminUsers,
+  createAdminUser,
+  updateAdminUser,
+  deleteAdminUser,
+  getBidangs,
+  api,
 } from "@/services/api";
-import { api } from "@/services/api";
 import { showToast } from "@/components/ui/Toast";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import Avatar from "@/components/ui/Avatar";
+import { CustomSelect, type SelectOption } from "@/components/ui/CustomSelect";
+import { SurfaceCard } from "@/components/atomic";
+import { useSessionIdentity } from "@/hooks/useSessionIdentity";
 import {
-  Plus, Pencil, Trash2, Search, Filter, Eye, EyeOff,
-  UserCog, Wifi, WifiOff, RefreshCw, Users,
+  Plus,
+  Pencil,
+  Trash2,
+  Search,
+  Eye,
+  UserCog,
+  Wifi,
+  WifiOff,
+  RefreshCw,
+  Users,
+  X,
+  AlertCircle,
 } from "lucide-react";
-import { useAuthStore } from "@/store/useAuthStore";
 
-// ─── Types ───────────────────────────────────────────────────────────────────
-
-interface User {
+interface UserRecord {
   id: number;
   name: string;
   email: string;
@@ -29,7 +43,11 @@ interface User {
   bidang?: { id: number; name: string; code: string };
 }
 
-interface Bidang { id: number; name: string; code: string }
+interface Bidang {
+  id: number;
+  name: string;
+  code: string;
+}
 
 interface ActiveSession {
   token_id: number;
@@ -42,221 +60,307 @@ interface ActiveSession {
 
 type TabType = "users" | "sessions";
 
-// ─── Helpers ─────────────────────────────────────────────────────────────────
+const ROLE_FILTER_OPTIONS: SelectOption[] = [
+  { value: "", label: "Semua Role" },
+  { value: "admin", label: "Admin" },
+  { value: "user", label: "User" },
+];
+
+const FORM_ROLE_OPTIONS: SelectOption[] = [
+  { value: "user", label: "User" },
+  { value: "admin", label: "Admin" },
+];
+
+const FORM_STATUS_OPTIONS: SelectOption[] = [
+  { value: "1", label: "Aktif" },
+  { value: "0", label: "Nonaktif" },
+];
+
+function extractErrorMessage(err: unknown, fallback: string): string {
+  if (
+    typeof err === "object" &&
+    err !== null &&
+    "response" in err &&
+    typeof (err as { response?: { data?: { message?: unknown } } }).response
+      ?.data?.message === "string"
+  ) {
+    return (err as { response: { data: { message: string } } }).response.data
+      .message;
+  }
+  return fallback;
+}
 
 function InputField({
-  label, value, onChange, type = "text", placeholder = "", required = false,
+  id,
+  label,
+  value,
+  onChange,
+  type = "text",
+  placeholder = "",
+  required = false,
 }: {
-  label: string; value: string; onChange: (v: string) => void;
-  type?: string; placeholder?: string; required?: boolean;
+  id: string;
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  type?: string;
+  placeholder?: string;
+  required?: boolean;
 }) {
   return (
     <div>
-      <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">
-        {label} {required && <span className="text-red-500 dark:text-red-400">*</span>}
+      <label
+        htmlFor={id}
+        className="block text-[11px] font-bold text-[#334155] uppercase tracking-wider mb-1.5"
+      >
+        {label} {required && <span className="text-[#B91C1C]">*</span>}
       </label>
       <input
-        type={type} value={value} onChange={(e) => onChange(e.target.value)}
+        id={id}
+        type={type}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="w-full px-3.5 py-2.5 text-sm rounded-xl bg-slate-100 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/60
-                   text-slate-800 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-600 focus:outline-none focus:border-red-500/50 transition-colors shadow-sm"
+        className="w-full h-10 px-3.5 text-sm rounded-xl bg-[#F8FAFC] border border-[#DCE4F0] text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:bg-white focus:border-[#1B3B82] focus:ring-2 focus:ring-[#1B3B82]/15 transition-colors"
       />
     </div>
   );
 }
 
-function SelectField({
-  label, value, onChange, children, required = false,
-}: {
-  label: string; value: string; onChange: (v: string) => void;
-  children: React.ReactNode; required?: boolean;
-}) {
-  return (
-    <div>
-      <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">
-        {label} {required && <span className="text-red-500 dark:text-red-400">*</span>}
-      </label>
-      <select
-        value={value} onChange={(e) => onChange(e.target.value)}
-        className="w-full px-3.5 py-2.5 text-sm rounded-xl bg-slate-100 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/60
-                   text-slate-800 dark:text-slate-200 focus:outline-none focus:border-red-500/50 transition-colors appearance-none shadow-sm cursor-pointer"
-      >
-        {children}
-      </select>
-    </div>
-  );
-}
-
-// ─── Main Page ────────────────────────────────────────────────────────────────
-
 export default function AdminUsersPage() {
   const router = useRouter();
-  const { user: authUser, bidang, isAdminAptika } = useAuthStore();
-  const isSuperAdmin =
-    isAdminAptika ||
-    (authUser?.role === "admin" && (bidang?.code === "APTIKA" || (authUser as any)?.bidang_id === 3));
+  const { isSuperAdmin } = useSessionIdentity({ autoFetch: false });
 
   const [activeTab, setActiveTab] = useState<TabType>("users");
 
   // Users State
-  const [users, setUsers]     = useState<User[]>([]);
+  const [users, setUsers] = useState<UserRecord[]>([]);
   const [bidangs, setBidangs] = useState<Bidang[]>([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch]   = useState("");
+  const [usersError, setUsersError] = useState<string | null>(null);
+  const [usersRefreshKey, setUsersRefreshKey] = useState(0);
+  const [search, setSearch] = useState("");
   const [filterBidang, setFilterBidang] = useState("");
-  const [filterRole, setFilterRole]     = useState("");
+  const [filterRole, setFilterRole] = useState("");
 
   // Modals
   const [showFormModal, setShowFormModal] = useState(false);
-  const [editingUser, setEditingUser]     = useState<User | null>(null);
-  const [deleteTarget, setDeleteTarget]   = useState<User | null>(null);
-  const [impersonateTarget, setImpersonateTarget] = useState<User | null>(null);
+  const [editingUser, setEditingUser] = useState<UserRecord | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<UserRecord | null>(null);
+  const [impersonateTarget, setImpersonateTarget] =
+    useState<UserRecord | null>(null);
 
   // Form State
-  const [formName, setFormName]         = useState("");
-  const [formEmail, setFormEmail]       = useState("");
+  const [formName, setFormName] = useState("");
+  const [formEmail, setFormEmail] = useState("");
   const [formPassword, setFormPassword] = useState("");
-  const [formRole, setFormRole]         = useState("user");
+  const [formRole, setFormRole] = useState("user");
   const [formBidangId, setFormBidangId] = useState("");
   const [formIsActive, setFormIsActive] = useState("1");
   const [formPosition, setFormPosition] = useState("");
-  const [formPhone, setFormPhone]       = useState("");
-  const [submitting, setSubmitting]     = useState(false);
+  const [formPhone, setFormPhone] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   // Active Sessions State
-  const [sessions, setSessions]       = useState<ActiveSession[]>([]);
+  const [sessions, setSessions] = useState<ActiveSession[]>([]);
   const [sessionsLoading, setSessionsLoading] = useState(false);
-  const [forceLogoutId, setForceLogoutId]     = useState<number | null>(null);
+  const [sessionsError, setSessionsError] = useState<string | null>(null);
+  const [sessionsRefreshKey, setSessionsRefreshKey] = useState(0);
+  const [forceLogoutId, setForceLogoutId] = useState<number | null>(null);
 
-  // ── Data Fetching ──────────────────────────────────────────────────────────
+  useEffect(() => {
+    let active = true;
+    Promise.all([getAdminUsers(), getBidangs()])
+      .then(([usersRes, bidangsRes]) => {
+        if (!active) return;
+        const userList = usersRes?.data ?? usersRes;
+        const bidangList =
+          bidangsRes?.data?.data ?? bidangsRes?.data ?? bidangsRes;
+        setUsers(Array.isArray(userList) ? userList : []);
+        setBidangs(Array.isArray(bidangList) ? bidangList : []);
+        setUsersError(null);
+      })
+      .catch(() => {
+        if (!active) return;
+        setUsersError("Gagal memuat data pengguna. Coba muat ulang.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
 
-  const fetchUsers = useCallback(async () => {
+    return () => {
+      active = false;
+    };
+  }, [usersRefreshKey]);
+
+  useEffect(() => {
+    if (activeTab !== "sessions" || !isSuperAdmin) return;
+    let active = true;
+    api
+      .get("/admin/active-sessions")
+      .then((res) => {
+        if (!active) return;
+        setSessions(Array.isArray(res.data?.data) ? res.data.data : []);
+        setSessionsError(null);
+      })
+      .catch(() => {
+        if (!active) return;
+        setSessionsError("Gagal memuat daftar sesi aktif.");
+      })
+      .finally(() => {
+        if (active) setSessionsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [activeTab, isSuperAdmin, sessionsRefreshKey]);
+
+  useEffect(() => {
+    if (!showFormModal && !impersonateTarget) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setShowFormModal(false);
+        setImpersonateTarget(null);
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [showFormModal, impersonateTarget]);
+
+  const bidangFilterOptions = useMemo<SelectOption[]>(
+    () => [
+      { value: "", label: "Semua Bidang" },
+      ...bidangs.map((b) => ({
+        value: String(b.id),
+        label: b.name,
+      })),
+    ],
+    [bidangs]
+  );
+
+  const formBidangOptions = useMemo<SelectOption[]>(
+    () => [
+      { value: "", label: "Pilih Unit Kerja / Bidang" },
+      ...bidangs.map((b) => ({
+        value: String(b.id),
+        label: b.name,
+      })),
+    ],
+    [bidangs]
+  );
+
+  const filteredUsers = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return users.filter((u) => {
+      const matchSearch =
+        !q ||
+        u.name.toLowerCase().includes(q) ||
+        u.email.toLowerCase().includes(q) ||
+        (u.position ?? "").toLowerCase().includes(q);
+      const matchBidang = !filterBidang || String(u.bidang_id) === filterBidang;
+      const matchRole = !filterRole || u.role === filterRole;
+      return matchSearch && matchBidang && matchRole;
+    });
+  }, [users, search, filterBidang, filterRole]);
+
+  const reloadUsers = () => {
     setLoading(true);
-    try {
-      const [usersRes, bidangsRes] = await Promise.all([
-        getAdminUsers(),
-        getBidangs(),
-      ]);
-      setUsers(usersRes.data ?? usersRes);
-      setBidangs(bidangsRes.data?.data ?? bidangsRes.data ?? bidangsRes);
-    } catch {
-      showToast.error("Gagal memuat data pengguna.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+    setUsersError(null);
+    setUsersRefreshKey((k) => k + 1);
+  };
 
-  const fetchSessions = useCallback(async () => {
-    if (!isSuperAdmin) return;
+  const reloadSessions = () => {
     setSessionsLoading(true);
-    try {
-      const res = await api.get("/admin/active-sessions");
-      setSessions(res.data?.data ?? []);
-    } catch {
-      showToast.error("Gagal memuat sesi aktif.");
-    } finally {
-      setSessionsLoading(false);
-    }
-  }, [isSuperAdmin]);
-
-  useEffect(() => {
-    const token = localStorage.getItem("token");
-    const u     = JSON.parse(localStorage.getItem("user") || "{}");
-    if (!token || u?.role !== "admin") { router.replace("/"); return; }
-    fetchUsers();
-  }, [fetchUsers, router]);
-
-  useEffect(() => {
-    if (activeTab === "sessions") fetchSessions();
-  }, [activeTab, fetchSessions]);
-
-  // ── Filtering ──────────────────────────────────────────────────────────────
-
-  const filteredUsers = users.filter((u) => {
-    const q = search.toLowerCase();
-    const matchSearch  = !q || u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q) || (u.position ?? "").toLowerCase().includes(q);
-    const matchBidang  = !filterBidang || String(u.bidang_id) === filterBidang;
-    const matchRole    = !filterRole   || u.role === filterRole;
-    return matchSearch && matchBidang && matchRole;
-  });
-
-  // ── Form Helpers ───────────────────────────────────────────────────────────
+    setSessionsError(null);
+    setSessionsRefreshKey((k) => k + 1);
+  };
 
   const openAddModal = () => {
     setEditingUser(null);
-    setFormName(""); setFormEmail(""); setFormPassword("");
-    setFormRole("user"); setFormBidangId(""); setFormIsActive("1");
-    setFormPosition(""); setFormPhone("");
+    setFormName("");
+    setFormEmail("");
+    setFormPassword("");
+    setFormRole("user");
+    setFormBidangId("");
+    setFormIsActive("1");
+    setFormPosition("");
+    setFormPhone("");
     setShowFormModal(true);
   };
 
-  const openEditModal = (u: User) => {
+  const openEditModal = (u: UserRecord) => {
     setEditingUser(u);
-    setFormName(u.name); setFormEmail(u.email); setFormPassword("");
-    setFormRole(u.role); setFormBidangId(String(u.bidang_id ?? ""));
-    setFormIsActive(String(u.is_active)); setFormPosition(u.position ?? "");
+    setFormName(u.name);
+    setFormEmail(u.email);
+    setFormPassword("");
+    setFormRole(u.role);
+    setFormBidangId(String(u.bidang_id ?? ""));
+    setFormIsActive(String(u.is_active));
+    setFormPosition(u.position ?? "");
     setFormPhone(u.phone ?? "");
     setShowFormModal(true);
   };
 
   const handleSubmitForm = async () => {
-    if (!formName || !formEmail || (!editingUser && !formPassword)) {
-      showToast.error("Nama, email, dan kata sandi wajib diisi."); return;
+    if (!formName.trim() || !formEmail.trim() || (!editingUser && !formPassword)) {
+      showToast.error("Nama, email, dan kata sandi wajib diisi.");
+      return;
     }
     setSubmitting(true);
     try {
-      const payload: Record<string, string | number> = {
-        name: formName, email: formEmail, role: formRole,
-        bidang_id: Number(formBidangId), is_active: Number(formIsActive),
-        position: formPosition, phone: formPhone,
+      const payload = {
+        name: formName.trim(),
+        email: formEmail.trim(),
+        role: formRole,
+        bidang_id: formBidangId ? Number(formBidangId) : undefined,
+        is_active: Number(formIsActive),
+        position: formPosition.trim(),
+        phone: formPhone.trim(),
+        ...(formPassword ? { password: formPassword } : {}),
       };
-      if (formPassword) payload.password = formPassword;
 
       if (editingUser) {
-        await updateAdminUser(editingUser.id, payload as any);
+        await updateAdminUser(editingUser.id, payload);
         showToast.success("Data pengguna berhasil diperbarui.");
       } else {
-        await createAdminUser(payload as any);
+        await createAdminUser(payload);
         showToast.success("Akun pengguna baru berhasil dibuat.");
       }
       setShowFormModal(false);
-      fetchUsers();
-    } catch (e: any) {
-      const msg = e?.response?.data?.message || "Gagal menyimpan data.";
-      showToast.error(msg);
+      reloadUsers();
+    } catch (err: unknown) {
+      showToast.error(extractErrorMessage(err, "Gagal menyimpan data."));
     } finally {
       setSubmitting(false);
     }
   };
 
-  // ── Delete ─────────────────────────────────────────────────────────────────
-
-  const handleDelete = async (u: User) => {
+  const handleDelete = async (u: UserRecord) => {
     try {
       await deleteAdminUser(u.id);
       showToast.success(`Akun "${u.name}" berhasil dihapus.`);
       setDeleteTarget(null);
-      fetchUsers();
+      reloadUsers();
     } catch {
       showToast.error("Gagal menghapus pengguna.");
     }
   };
 
-  // ── Impersonate ────────────────────────────────────────────────────────────
-
-  const handleImpersonate = async (u: User) => {
+  const handleImpersonate = async (u: UserRecord) => {
     try {
       const res = await api.post(`/admin/impersonate/${u.id}`);
       const impToken = res.data?.impersonate_token;
-      if (!impToken) { showToast.error("Gagal mendapatkan token impersonasi."); return; }
+      if (!impToken) {
+        showToast.error("Gagal mendapatkan token impersonasi.");
+        return;
+      }
 
-      // Simpan token admin asli & data
       const adminToken = localStorage.getItem("token");
-      const adminUser  = localStorage.getItem("user");
+      const adminUser = localStorage.getItem("user");
       localStorage.setItem("admin_token_backup", adminToken ?? "");
       localStorage.setItem("admin_user_backup", adminUser ?? "");
 
-      // Ganti ke token impersonasi
       localStorage.setItem("token", impToken);
       localStorage.setItem("user", JSON.stringify(res.data.target_user));
       localStorage.setItem("impersonating_user_id", String(u.id));
@@ -269,323 +373,666 @@ export default function AdminUsersPage() {
     }
   };
 
-  // ── Force Logout ───────────────────────────────────────────────────────────
-
   const handleForceLogout = async (tokenId: number) => {
     try {
       await api.delete(`/admin/active-sessions/${tokenId}`);
       showToast.success("Sesi pengguna telah diakhiri.");
-      fetchSessions();
+      reloadSessions();
     } catch {
       showToast.error("Gagal mengakhiri sesi.");
     }
   };
 
-  // ── Render ─────────────────────────────────────────────────────────────────
-
   return (
-    <div className="space-y-6">
-      {/* Page Header */}
-      <div>
-        <h1 className="text-xl font-extrabold text-slate-800 dark:text-white">Manajemen Pengguna</h1>
-        <p className="text-sm text-slate-500 mt-1">
-          {isSuperAdmin
-            ? "Kelola seluruh akun pengguna dari semua unit kerja."
-            : "Kelola akun pengguna di unit kerja Anda."}
-        </p>
-      </div>
+    <div className="space-y-5">
+      <SurfaceCard
+        as="section"
+        aria-label="Manajemen Pengguna dan Sesi"
+        className="border-[#DCE4F0] shadow-[0_6px_22px_rgba(14,36,84,0.06)]"
+      >
+        {/* Row 1: Header + Primary CTA */}
+        <div className="px-4 sm:px-5 pt-4 pb-3 border-b border-[#F1F5F9] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="text-sm font-extrabold text-[#0E2454] tracking-tight">
+              Manajemen Pengguna
+            </h1>
+            <p className="text-[11px] font-medium text-[#526077] mt-0.5">
+              {isSuperAdmin
+                ? "Kelola akun pegawai, peran akses, dan sesi login aktif di seluruh unit kerja"
+                : "Kelola akun pegawai dan status akses di unit kerja Anda"}
+            </p>
+          </div>
 
-      {/* Tabs (Super Admin only shows sessions tab) */}
-      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800/60 pb-0">
-        <button
-          onClick={() => setActiveTab("users")}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-t-xl text-xs font-bold transition-all border-b-2 -mb-px ${
-            activeTab === "users"
-              ? "border-red-500 text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-500/5"
-              : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-300"
-          }`}
-        >
-          <Users size={14} />
-          Daftar Pengguna
-        </button>
-        {isSuperAdmin && (
           <button
-            onClick={() => setActiveTab("sessions")}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-t-xl text-xs font-bold transition-all border-b-2 -mb-px ${
-              activeTab === "sessions"
-                ? "border-red-500 text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-500/5"
-                : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-300"
+            type="button"
+            onClick={openAddModal}
+            className="inline-flex items-center justify-center gap-2 min-h-[40px] px-4 rounded-xl bg-[#0E2454] hover:bg-[#1B3B82] text-white text-xs font-bold transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B3B82]"
+          >
+            <Plus size={15} aria-hidden="true" />
+            <span>Tambah Pengguna</span>
+          </button>
+        </div>
+
+        {/* Row 2: Underline Tabs */}
+        <div
+          role="tablist"
+          aria-label="Kategori Manajemen Pengguna"
+          className="px-4 sm:px-5 bg-[#F8FAFC]/70 border-b border-[#DCE4F0] flex flex-wrap items-center gap-x-1 gap-y-1"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "users"}
+            onClick={() => setActiveTab("users")}
+            className={`relative min-h-[42px] px-3 py-2 text-xs font-bold inline-flex items-center gap-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1B3B82] ${
+              activeTab === "users"
+                ? "text-[#0E2454]"
+                : "text-[#526077] hover:text-[#0E2454]"
             }`}
           >
-            <Wifi size={14} />
-            Sesi Aktif
-          </button>
-        )}
-      </div>
-
-      {/* ── TAB: USERS ── */}
-      {activeTab === "users" && (
-        <div className="space-y-4">
-          {/* Toolbar */}
-          <div className="flex flex-wrap items-center gap-3">
-            {/* Search */}
-            <div className="relative flex-1 min-w-48">
-              <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
-              <input
-                value={search} onChange={(e) => setSearch(e.target.value)}
-                placeholder="Cari nama, email, jabatan..."
-                className="w-full pl-8 pr-3 py-2 text-xs rounded-xl bg-white dark:bg-[#0b1630] border border-slate-200 dark:border-slate-800/80 text-slate-800 dark:text-slate-300 placeholder:text-slate-400 dark:placeholder:text-slate-600 focus:outline-none focus:border-red-500/40 shadow-sm"
-              />
-            </div>
-
-            {/* Filter Bidang */}
-            <div className="relative">
-              <Filter size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
-              <select
-                value={filterBidang} onChange={(e) => setFilterBidang(e.target.value)}
-                className="pl-8 pr-4 py-2 text-xs rounded-xl bg-white dark:bg-[#0b1630] border border-slate-200 dark:border-slate-800/80 text-slate-800 dark:text-slate-300 focus:outline-none focus:border-red-500/40 appearance-none shadow-sm cursor-pointer"
-              >
-                <option value="">Semua Bidang</option>
-                {bidangs.map((b) => (
-                  <option key={b.id} value={String(b.id)}>{b.name}</option>
-                ))}
-              </select>
-            </div>
-
-            {/* Filter Role */}
-            <select
-              value={filterRole} onChange={(e) => setFilterRole(e.target.value)}
-              className="px-3 py-2 text-xs rounded-xl bg-white dark:bg-[#0b1630] border border-slate-200 dark:border-slate-800/80 text-slate-800 dark:text-slate-300 focus:outline-none focus:border-red-500/40 appearance-none shadow-sm cursor-pointer"
-            >
-              <option value="">Semua Role</option>
-              <option value="admin">Admin</option>
-              <option value="user">User</option>
-            </select>
-
-            {/* Add Button */}
-            <button
-              onClick={openAddModal}
-              className="flex items-center gap-2 px-4 py-2 text-xs font-bold rounded-xl bg-red-500 hover:bg-red-600 text-white transition-all shadow-md shadow-red-500/20"
-            >
-              <Plus size={14} />
-              Tambah Pengguna
-            </button>
-          </div>
-
-          {/* Table */}
-          <div className="bg-white dark:bg-[#0b1630] border border-slate-200 dark:border-slate-800/80 rounded-2xl overflow-hidden shadow-sm transition-colors duration-200">
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs">
-                <thead>
-                  <tr className="border-b border-slate-200 dark:border-slate-800/60 text-slate-500 bg-slate-50/80 dark:bg-slate-900/30 text-left">
-                    {["Pengguna", "Bidang", "Jabatan", "Role", "Status", "Aksi"].map((h) => (
-                      <th key={h} className="px-5 py-3.5 font-semibold uppercase tracking-wider">{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {loading ? (
-                    <tr><td colSpan={6} className="text-center py-12 text-slate-400">Memuat data...</td></tr>
-                  ) : filteredUsers.length === 0 ? (
-                    <tr><td colSpan={6} className="text-center py-12 text-slate-400">Tidak ada pengguna ditemukan.</td></tr>
-                  ) : filteredUsers.map((u) => (
-                    <tr key={u.id} className="border-b border-slate-100 dark:border-slate-800/40 hover:bg-slate-50/80 dark:hover:bg-slate-800/20 transition-colors">
-                      <td className="px-5 py-4">
-                        <div className="flex items-center gap-3">
-                          <Avatar name={u.name} size="sm" />
-                          <div>
-                            <p className="font-semibold text-slate-800 dark:text-slate-200">{u.name}</p>
-                            <p className="text-slate-500 text-[10px]">{u.email}</p>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-5 py-4">
-                        {u.bidang ? (
-                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-500/25">
-                            {u.bidang.code}
-                          </span>
-                        ) : <span className="text-slate-400 dark:text-slate-700">—</span>}
-                      </td>
-                      <td className="px-5 py-4 text-slate-600 dark:text-slate-400 font-medium">{u.position || "—"}</td>
-                      <td className="px-5 py-4">
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                          u.role === "admin"
-                            ? "bg-violet-50 dark:bg-violet-500/15 text-violet-600 dark:text-violet-400 border-violet-200 dark:border-violet-500/25"
-                            : "bg-slate-100 dark:bg-slate-700/50 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700/50"
-                        }`}>
-                          {u.role}
-                        </span>
-                      </td>
-                      <td className="px-5 py-4">
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                          u.is_active
-                            ? "bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/25"
-                            : "bg-red-50 dark:bg-red-500/15 text-red-600 dark:text-red-400 border-red-200 dark:border-red-500/25"
-                        }`}>
-                          {u.is_active ? "Aktif" : "Nonaktif"}
-                        </span>
-                      </td>
-                      <td className="px-5 py-4">
-                        <div className="flex items-center gap-2">
-                          <button onClick={() => openEditModal(u)} className="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-500/10 transition-all" title="Edit">
-                            <Pencil size={13} />
-                          </button>
-                          <button onClick={() => setDeleteTarget(u)} className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 transition-all" title="Hapus">
-                            <Trash2 size={13} />
-                          </button>
-                          {isSuperAdmin && (
-                            <button onClick={() => setImpersonateTarget(u)} className="p-1.5 rounded-lg text-slate-400 hover:text-cyan-600 dark:hover:text-cyan-400 hover:bg-cyan-50 dark:hover:bg-cyan-500/10 transition-all" title="Impersonate">
-                              <UserCog size={13} />
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <div className="px-5 py-3 border-t border-slate-200 dark:border-slate-800/60 bg-slate-50/50 dark:bg-transparent flex items-center justify-between">
-              <p className="text-xs text-slate-500">
-                Menampilkan <span className="text-slate-800 dark:text-slate-400 font-semibold">{filteredUsers.length}</span> dari{" "}
-                <span className="text-slate-800 dark:text-slate-400 font-semibold">{users.length}</span> pengguna
-              </p>
-              <button onClick={fetchUsers} className="flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-800 dark:hover:text-slate-300 transition-colors">
-                <RefreshCw size={12} />
-                Refresh
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── TAB: ACTIVE SESSIONS ── */}
-      {activeTab === "sessions" && isSuperAdmin && (
-        <div className="bg-white dark:bg-[#0b1630] border border-slate-200 dark:border-slate-800/80 rounded-2xl overflow-hidden shadow-sm transition-colors duration-200">
-          <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800/60 bg-slate-50/50 dark:bg-transparent flex items-center justify-between">
-            <div>
-              <h3 className="text-sm font-bold text-slate-800 dark:text-white">Sesi Login Aktif</h3>
-              <p className="text-xs text-slate-500 mt-0.5">Token Sanctum yang sedang aktif untuk seluruh pengguna.</p>
-            </div>
-            <button onClick={fetchSessions} className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/60 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-all shadow-sm">
-              <RefreshCw size={13} className={sessionsLoading ? "animate-spin" : ""} />
-            </button>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead>
-                <tr className="border-b border-slate-200 dark:border-slate-800/60 text-slate-500 bg-slate-50/80 dark:bg-slate-900/30 text-left">
-                  {["Pengguna", "Email", "Terakhir Aktif", "Login Pada", "Aksi"].map((h) => (
-                    <th key={h} className="px-5 py-3.5 font-semibold uppercase tracking-wider">{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {sessionsLoading ? (
-                  <tr><td colSpan={5} className="text-center py-12 text-slate-400">Memuat sesi aktif...</td></tr>
-                ) : sessions.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="text-center py-12 text-slate-400">
-                      <WifiOff size={28} className="mx-auto mb-2 text-slate-300 dark:text-slate-700" />
-                      <p>Tidak ada sesi aktif saat ini.</p>
-                    </td>
-                  </tr>
-                ) : sessions.map((s) => (
-                  <tr key={s.token_id} className="border-b border-slate-100 dark:border-slate-800/40 hover:bg-slate-50/80 dark:hover:bg-slate-800/20 transition-colors">
-                    <td className="px-5 py-4">
-                      <div className="flex items-center gap-2">
-                        <Wifi size={12} className="text-emerald-500 dark:text-emerald-400 flex-shrink-0" />
-                        <span className="font-semibold text-slate-800 dark:text-slate-300">{s.user_name}</span>
-                      </div>
-                    </td>
-                    <td className="px-5 py-4 text-slate-500">{s.user_email}</td>
-                    <td className="px-5 py-4 text-slate-500 font-medium">
-                      {s.last_used_at
-                        ? new Date(s.last_used_at).toLocaleString("id-ID", { dateStyle: "short", timeStyle: "short" })
-                        : "—"}
-                    </td>
-                    <td className="px-5 py-4 text-slate-500">
-                      {new Date(s.created_at).toLocaleString("id-ID", { dateStyle: "short", timeStyle: "short" })}
-                    </td>
-                    <td className="px-5 py-4">
-                      <button
-                        onClick={() => setForceLogoutId(s.token_id)}
-                        className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold
-                                   bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-500/20 hover:bg-red-100 dark:hover:bg-red-500/20 transition-all shadow-sm"
-                      >
-                        <WifiOff size={11} />
-                        Force Logout
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {/* ── Modal: Form Add/Edit ── */}
-      {showFormModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
-             onClick={() => setShowFormModal(false)}>
-          <div className="bg-white dark:bg-[#0b1630] border border-slate-200 dark:border-slate-700 rounded-2xl p-6 w-full max-w-md shadow-2xl space-y-4 transition-colors duration-200"
-               onClick={(e) => e.stopPropagation()}>
-            <h3 className="text-sm font-bold text-slate-800 dark:text-white">
-              {editingUser ? "Edit Pengguna" : "Tambah Pengguna Baru"}
-            </h3>
-
-            <InputField label="Nama Lengkap" value={formName} onChange={setFormName} placeholder="Masukkan nama..." required />
-            <InputField label="Email" value={formEmail} onChange={setFormEmail} type="email" placeholder="nama@domain.com" required />
-            <InputField
-              label={editingUser ? "Password Baru (opsional)" : "Password"}
-              value={formPassword} onChange={setFormPassword} type="password"
-              placeholder={editingUser ? "Kosongkan jika tidak diubah" : "Min 8 karakter"}
-              required={!editingUser}
+            <Users
+              size={14}
+              aria-hidden="true"
+              className={
+                activeTab === "users" ? "text-[#1B3B82]" : "text-[#64748B]"
+              }
             />
-            <InputField label="Jabatan" value={formPosition} onChange={setFormPosition} placeholder="Contoh: Pranata Komputer" />
-            <InputField label="No. Telepon" value={formPhone} onChange={setFormPhone} placeholder="08xx..." />
+            <span>Daftar Pengguna</span>
+            <span
+              className={`px-1.5 py-0.5 rounded-md text-[10px] font-extrabold tabular-nums ${
+                activeTab === "users"
+                  ? "bg-[#0E2454] text-white"
+                  : "bg-[#E2E8F0] text-[#334155]"
+              }`}
+            >
+              {users.length}
+            </span>
+            {activeTab === "users" && (
+              <span
+                aria-hidden="true"
+                className="absolute left-2 right-2 bottom-0 h-[2.5px] rounded-full bg-[#0E2454]"
+              />
+            )}
+          </button>
 
-            <div className="grid grid-cols-2 gap-3">
-              <SelectField label="Role" value={formRole} onChange={setFormRole} required>
-                <option value="user">User</option>
-                <option value="admin">Admin</option>
-              </SelectField>
-              <SelectField label="Status Akun" value={formIsActive} onChange={setFormIsActive} required>
-                <option value="1">Aktif</option>
-                <option value="0">Nonaktif</option>
-              </SelectField>
+          {isSuperAdmin && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "sessions"}
+              onClick={() => {
+                setActiveTab("sessions");
+                setSessionsLoading(true);
+              }}
+              className={`relative min-h-[42px] px-3 py-2 text-xs font-bold inline-flex items-center gap-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1B3B82] ${
+                activeTab === "sessions"
+                  ? "text-[#0E2454]"
+                  : "text-[#526077] hover:text-[#0E2454]"
+              }`}
+            >
+              <Wifi
+                size={14}
+                aria-hidden="true"
+                className={
+                  activeTab === "sessions" ? "text-[#1B3B82]" : "text-[#64748B]"
+                }
+              />
+              <span>Sesi Aktif</span>
+              {activeTab === "sessions" && (
+                <span
+                  aria-hidden="true"
+                  className="absolute left-2 right-2 bottom-0 h-[2.5px] rounded-full bg-[#0E2454]"
+                />
+              )}
+            </button>
+          )}
+        </div>
+
+        {/* TAB: USERS */}
+        {activeTab === "users" && (
+          <>
+            {/* Filter Toolbar */}
+            <div className="px-4 sm:px-5 py-3.5 border-b border-[#F1F5F9] flex flex-wrap items-center gap-2.5">
+              <div className="relative flex-1 min-w-[200px]">
+                <label htmlFor="admin-user-search" className="sr-only">
+                  Cari nama, email, atau jabatan pengguna
+                </label>
+                <Search
+                  size={14}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#526077]"
+                />
+                <input
+                  id="admin-user-search"
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Cari nama, email, jabatan..."
+                  className="w-full h-9 pl-9 pr-8 rounded-xl bg-[#F8FAFC] border border-[#DCE4F0] text-xs font-medium text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:bg-white focus:border-[#1B3B82] focus:ring-2 focus:ring-[#1B3B82]/15 transition-colors"
+                />
+                {search && (
+                  <button
+                    type="button"
+                    onClick={() => setSearch("")}
+                    aria-label="Bersihkan pencarian"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full hover:bg-[#E2E8F0] text-[#526077] flex items-center justify-center cursor-pointer"
+                  >
+                    <X size={12} aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+
+              {bidangs.length > 0 && (
+                <div className="w-full sm:w-[210px]">
+                  <CustomSelect
+                    id="filter-bidang-select"
+                    value={filterBidang}
+                    options={bidangFilterOptions}
+                    onChange={setFilterBidang}
+                  />
+                </div>
+              )}
+
+              <div className="w-full sm:w-[150px]">
+                <CustomSelect
+                  id="filter-role-select"
+                  value={filterRole}
+                  options={ROLE_FILTER_OPTIONS}
+                  onChange={setFilterRole}
+                />
+              </div>
+
+              <button
+                type="button"
+                onClick={reloadUsers}
+                aria-label="Muat ulang daftar pengguna"
+                title="Muat ulang daftar pengguna"
+                className="w-9 h-9 rounded-xl bg-[#F8FAFC] hover:bg-[#EEF3FA] border border-[#DCE4F0] text-[#0E2454] flex items-center justify-center cursor-pointer transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B3B82]"
+              >
+                <RefreshCw
+                  size={14}
+                  aria-hidden="true"
+                  className={loading ? "animate-spin" : ""}
+                />
+              </button>
             </div>
 
-            <SelectField label="Unit Kerja / Bidang" value={formBidangId} onChange={setFormBidangId} required>
-              <option value="">-- Pilih Bidang --</option>
-              {bidangs.map((b) => (
-                <option key={b.id} value={String(b.id)}>{b.name}</option>
-              ))}
-            </SelectField>
+            {usersError ? (
+              <div className="px-5 py-12 text-center space-y-3">
+                <AlertCircle
+                  size={24}
+                  aria-hidden="true"
+                  className="text-[#B91C1C] mx-auto"
+                />
+                <p className="text-xs font-semibold text-[#991B1B]">
+                  {usersError}
+                </p>
+                <button
+                  type="button"
+                  onClick={reloadUsers}
+                  className="inline-flex items-center gap-1.5 min-h-[38px] px-4 rounded-xl bg-[#0E2454] hover:bg-[#1B3B82] text-white text-xs font-bold cursor-pointer transition-colors"
+                >
+                  <RefreshCw size={13} aria-hidden="true" />
+                  <span>Muat Ulang</span>
+                </button>
+              </div>
+            ) : (
+              <>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs">
+                    <thead>
+                      <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-[#526077] text-left">
+                        <th className="px-5 py-3 font-bold uppercase tracking-wider text-[11px]">
+                          Pengguna
+                        </th>
+                        <th className="px-5 py-3 font-bold uppercase tracking-wider text-[11px]">
+                          Bidang
+                        </th>
+                        <th className="px-5 py-3 font-bold uppercase tracking-wider text-[11px]">
+                          Jabatan
+                        </th>
+                        <th className="px-5 py-3 font-bold uppercase tracking-wider text-[11px]">
+                          Role
+                        </th>
+                        <th className="px-5 py-3 font-bold uppercase tracking-wider text-[11px]">
+                          Status
+                        </th>
+                        <th className="px-5 py-3 font-bold uppercase tracking-wider text-[11px] text-right">
+                          Aksi
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#F1F5F9]">
+                      {loading ? (
+                        Array.from({ length: 5 }).map((_, i) => (
+                          <tr key={i}>
+                            <td colSpan={6} className="px-5 py-3.5">
+                              <div className="h-6 rounded-lg bg-[#F1F5F9] animate-pulse" />
+                            </td>
+                          </tr>
+                        ))
+                      ) : filteredUsers.length === 0 ? (
+                        <tr>
+                          <td
+                            colSpan={6}
+                            className="px-5 py-14 text-center text-[#526077]"
+                          >
+                            <p className="text-sm font-bold text-[#0E2454]">
+                              Tidak ada pengguna ditemukan
+                            </p>
+                            <p className="text-xs text-[#526077] mt-1">
+                              Ubah kata kunci pencarian atau filter untuk
+                              melihat akun lain.
+                            </p>
+                          </td>
+                        </tr>
+                      ) : (
+                        filteredUsers.map((u) => (
+                          <tr
+                            key={u.id}
+                            className="hover:bg-[#F8FAFC] transition-colors"
+                          >
+                            <td className="px-5 py-3.5">
+                              <div className="flex items-center gap-3">
+                                <Avatar name={u.name} size="sm" />
+                                <div className="min-w-0">
+                                  <p className="font-bold text-[#0F172A] truncate">
+                                    {u.name}
+                                  </p>
+                                  <p className="text-[#526077] text-[11px] truncate">
+                                    {u.email}
+                                  </p>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="px-5 py-3.5 whitespace-nowrap">
+                              {u.bidang ? (
+                                <span className="inline-flex px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-[#EEF3FA] text-[#0E2454] border border-[#CBD5E1]">
+                                  {u.bidang.code}
+                                </span>
+                              ) : (
+                                <span className="text-[#64748B]">-</span>
+                              )}
+                            </td>
+                            <td className="px-5 py-3.5 text-[#334155] font-medium">
+                              {u.position || "-"}
+                            </td>
+                            <td className="px-5 py-3.5 whitespace-nowrap">
+                              <span
+                                className={`inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase border ${
+                                  u.role === "admin"
+                                    ? "bg-[#EEF3FA] text-[#0E2454] border-[#CBD5E1]"
+                                    : "bg-[#F1F5F9] text-[#475569] border-[#CBD5E1]"
+                                }`}
+                              >
+                                {u.role}
+                              </span>
+                            </td>
+                            <td className="px-5 py-3.5 whitespace-nowrap">
+                              <span
+                                className={`inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
+                                  u.is_active
+                                    ? "bg-[#E7F6EE] text-[#006B37] border-[#BBF7D0]"
+                                    : "bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]"
+                                }`}
+                              >
+                                {u.is_active ? "Aktif" : "Nonaktif"}
+                              </span>
+                            </td>
+                            <td className="px-5 py-3.5 whitespace-nowrap">
+                              <div className="flex items-center justify-end gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => openEditModal(u)}
+                                  aria-label={`Edit ${u.name}`}
+                                  title="Edit pengguna"
+                                  className="w-8 h-8 rounded-lg text-[#526077] hover:text-[#0E2454] hover:bg-[#EEF3FA] flex items-center justify-center transition-colors cursor-pointer"
+                                >
+                                  <Pencil size={14} aria-hidden="true" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setDeleteTarget(u)}
+                                  aria-label={`Hapus ${u.name}`}
+                                  title="Hapus pengguna"
+                                  className="w-8 h-8 rounded-lg text-[#526077] hover:text-[#B91C1C] hover:bg-[#FEF2F2] flex items-center justify-center transition-colors cursor-pointer"
+                                >
+                                  <Trash2 size={14} aria-hidden="true" />
+                                </button>
+                                {isSuperAdmin && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setImpersonateTarget(u)}
+                                    aria-label={`Masuk sebagai ${u.name}`}
+                                    title="Impersonate"
+                                    className="w-8 h-8 rounded-lg text-[#526077] hover:text-[#075985] hover:bg-[#E0F2FE] flex items-center justify-center transition-colors cursor-pointer"
+                                  >
+                                    <UserCog size={14} aria-hidden="true" />
+                                  </button>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
 
-            <div className="flex gap-3 pt-2">
+                <div className="px-5 py-3.5 border-t border-[#E2E8F0] bg-[#F8FAFC]/60 flex items-center justify-between">
+                  <p className="text-xs font-medium text-[#526077] tabular-nums">
+                    Menampilkan{" "}
+                    <strong className="text-[#0E2454]">
+                      {filteredUsers.length}
+                    </strong>{" "}
+                    dari{" "}
+                    <strong className="text-[#0E2454]">{users.length}</strong>{" "}
+                    pengguna
+                  </p>
+                </div>
+              </>
+            )}
+          </>
+        )}
+
+        {/* TAB: ACTIVE SESSIONS */}
+        {activeTab === "sessions" && isSuperAdmin && (
+          <>
+            <div className="px-4 sm:px-5 py-3.5 border-b border-[#F1F5F9] flex items-center justify-between gap-3">
+              <p className="text-xs font-medium text-[#526077]">
+                Daftar token Sanctum aktif untuk seluruh pengguna yang sedang
+                masuk.
+              </p>
               <button
+                type="button"
+                onClick={reloadSessions}
+                aria-label="Muat ulang sesi aktif"
+                title="Muat ulang sesi aktif"
+                className="w-9 h-9 rounded-xl bg-[#F8FAFC] hover:bg-[#EEF3FA] border border-[#DCE4F0] text-[#0E2454] flex items-center justify-center cursor-pointer transition-colors shrink-0"
+              >
+                <RefreshCw
+                  size={14}
+                  aria-hidden="true"
+                  className={sessionsLoading ? "animate-spin" : ""}
+                />
+              </button>
+            </div>
+
+            {sessionsError ? (
+              <div className="px-5 py-12 text-center space-y-3">
+                <AlertCircle
+                  size={24}
+                  aria-hidden="true"
+                  className="text-[#B91C1C] mx-auto"
+                />
+                <p className="text-xs font-semibold text-[#991B1B]">
+                  {sessionsError}
+                </p>
+                <button
+                  type="button"
+                  onClick={reloadSessions}
+                  className="inline-flex items-center gap-1.5 min-h-[38px] px-4 rounded-xl bg-[#0E2454] hover:bg-[#1B3B82] text-white text-xs font-bold cursor-pointer transition-colors"
+                >
+                  <RefreshCw size={13} aria-hidden="true" />
+                  <span>Muat Ulang</span>
+                </button>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-[#526077] text-left">
+                      <th className="px-5 py-3 font-bold uppercase tracking-wider text-[11px]">
+                        Pengguna
+                      </th>
+                      <th className="px-5 py-3 font-bold uppercase tracking-wider text-[11px]">
+                        Email
+                      </th>
+                      <th className="px-5 py-3 font-bold uppercase tracking-wider text-[11px]">
+                        Terakhir Aktif
+                      </th>
+                      <th className="px-5 py-3 font-bold uppercase tracking-wider text-[11px]">
+                        Login Pada
+                      </th>
+                      <th className="px-5 py-3 font-bold uppercase tracking-wider text-[11px] text-right">
+                        Aksi
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F1F5F9]">
+                    {sessionsLoading ? (
+                      Array.from({ length: 4 }).map((_, i) => (
+                        <tr key={i}>
+                          <td colSpan={5} className="px-5 py-3.5">
+                            <div className="h-5 rounded-lg bg-[#F1F5F9] animate-pulse" />
+                          </td>
+                        </tr>
+                      ))
+                    ) : sessions.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan={5}
+                          className="px-5 py-14 text-center text-[#526077]"
+                        >
+                          <WifiOff
+                            size={24}
+                            aria-hidden="true"
+                            className="mx-auto mb-2 text-[#94A3B8]"
+                          />
+                          <p className="text-sm font-bold text-[#0E2454]">
+                            Tidak ada sesi aktif saat ini
+                          </p>
+                        </td>
+                      </tr>
+                    ) : (
+                      sessions.map((s) => (
+                        <tr
+                          key={s.token_id}
+                          className="hover:bg-[#F8FAFC] transition-colors"
+                        >
+                          <td className="px-5 py-3.5">
+                            <div className="flex items-center gap-2">
+                              <Wifi
+                                size={13}
+                                aria-hidden="true"
+                                className="text-[#006B37] shrink-0"
+                              />
+                              <span className="font-bold text-[#0F172A]">
+                                {s.user_name}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="px-5 py-3.5 text-[#526077]">
+                            {s.user_email}
+                          </td>
+                          <td className="px-5 py-3.5 text-[#526077] tabular-nums">
+                            {s.last_used_at
+                              ? new Date(s.last_used_at).toLocaleString(
+                                  "id-ID",
+                                  {
+                                    dateStyle: "short",
+                                    timeStyle: "short",
+                                  }
+                                )
+                              : "-"}
+                          </td>
+                          <td className="px-5 py-3.5 text-[#526077] tabular-nums">
+                            {new Date(s.created_at).toLocaleString("id-ID", {
+                              dateStyle: "short",
+                              timeStyle: "short",
+                            })}
+                          </td>
+                          <td className="px-5 py-3.5 text-right">
+                            <button
+                              type="button"
+                              onClick={() => setForceLogoutId(s.token_id)}
+                              className="inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-lg text-[11px] font-bold bg-[#FEF2F2] text-[#B91C1C] border border-[#FECACA] hover:bg-[#FEE2E2] transition-colors cursor-pointer"
+                            >
+                              <WifiOff size={12} aria-hidden="true" />
+                              <span>Force Logout</span>
+                            </button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </>
+        )}
+      </SurfaceCard>
+
+      {/* Modal: Form Add/Edit Pengguna */}
+      {showFormModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="user-form-modal-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0E2454]/55 backdrop-blur-[2px] p-4"
+          onClick={() => setShowFormModal(false)}
+        >
+          <div
+            className="bg-white border border-[#DCE4F0] rounded-2xl w-full max-w-md shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-6 py-4 bg-[#0E2454] text-white flex items-center justify-between">
+              <h2
+                id="user-form-modal-title"
+                className="text-sm font-extrabold"
+              >
+                {editingUser ? "Edit Pengguna" : "Tambah Pengguna Baru"}
+              </h2>
+              <button
+                type="button"
                 onClick={() => setShowFormModal(false)}
-                className="flex-1 py-2.5 text-sm font-semibold rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+                aria-label="Tutup form pengguna"
+                className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer"
               >
-                Batal
+                <X size={15} aria-hidden="true" />
               </button>
-              <button
-                onClick={handleSubmitForm} disabled={submitting}
-                className="flex-1 py-2.5 text-sm font-bold rounded-xl bg-red-500 hover:bg-red-600 text-white transition-all disabled:opacity-50 shadow-md shadow-red-500/20"
-              >
-                {submitting ? "Menyimpan..." : editingUser ? "Simpan Perubahan" : "Buat Akun"}
-              </button>
+            </div>
+
+            <div className="p-6 space-y-3.5 max-h-[75vh] overflow-y-auto">
+              <InputField
+                id="user-name"
+                label="Nama Lengkap"
+                value={formName}
+                onChange={setFormName}
+                placeholder="Masukkan nama..."
+                required
+              />
+              <InputField
+                id="user-email"
+                label="Email"
+                value={formEmail}
+                onChange={setFormEmail}
+                type="email"
+                placeholder="nama@domain.com"
+                required
+              />
+              <InputField
+                id="user-password"
+                label={editingUser ? "Password Baru (opsional)" : "Password"}
+                value={formPassword}
+                onChange={setFormPassword}
+                type="password"
+                placeholder={
+                  editingUser ? "Kosongkan jika tidak diubah" : "Min 8 karakter"
+                }
+                required={!editingUser}
+              />
+              <InputField
+                id="user-position"
+                label="Jabatan"
+                value={formPosition}
+                onChange={setFormPosition}
+                placeholder="Contoh: Pranata Komputer"
+              />
+              <InputField
+                id="user-phone"
+                label="No. Telepon"
+                value={formPhone}
+                onChange={setFormPhone}
+                placeholder="08xx..."
+              />
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label
+                    htmlFor="form-role-select"
+                    className="block text-[11px] font-bold text-[#334155] uppercase tracking-wider mb-1.5"
+                  >
+                    Role <span className="text-[#B91C1C]">*</span>
+                  </label>
+                  <CustomSelect
+                    id="form-role-select"
+                    value={formRole}
+                    options={FORM_ROLE_OPTIONS}
+                    onChange={setFormRole}
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="form-status-select"
+                    className="block text-[11px] font-bold text-[#334155] uppercase tracking-wider mb-1.5"
+                  >
+                    Status Akun <span className="text-[#B91C1C]">*</span>
+                  </label>
+                  <CustomSelect
+                    id="form-status-select"
+                    value={formIsActive}
+                    options={FORM_STATUS_OPTIONS}
+                    onChange={setFormIsActive}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="form-bidang-select"
+                  className="block text-[11px] font-bold text-[#334155] uppercase tracking-wider mb-1.5"
+                >
+                  Unit Kerja / Bidang <span className="text-[#B91C1C]">*</span>
+                </label>
+                <CustomSelect
+                  id="form-bidang-select"
+                  value={formBidangId}
+                  options={formBidangOptions}
+                  onChange={setFormBidangId}
+                />
+              </div>
+
+              <div className="flex gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowFormModal(false)}
+                  className="flex-1 min-h-[42px] text-xs font-bold rounded-xl bg-[#F1F5F9] text-[#334155] hover:bg-[#E2E8F0] transition-colors cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSubmitForm}
+                  disabled={submitting}
+                  className="flex-1 min-h-[42px] text-xs font-bold rounded-xl bg-[#0E2454] hover:bg-[#1B3B82] text-white transition-colors disabled:opacity-50 cursor-pointer"
+                >
+                  {submitting
+                    ? "Menyimpan..."
+                    : editingUser
+                    ? "Simpan Perubahan"
+                    : "Buat Akun"}
+                </button>
+              </div>
             </div>
           </div>
         </div>
       )}
 
-      {/* ── Modal: Confirm Delete ── */}
+      {/* Modal: Confirm Delete */}
       {deleteTarget && (
         <ConfirmModal
-          isOpen={!!deleteTarget}
+          isOpen={Boolean(deleteTarget)}
           title="Hapus Pengguna"
           message={`Anda yakin ingin menghapus akun "${deleteTarget.name}"? Tindakan ini tidak dapat dibatalkan.`}
           onConfirm={() => handleDelete(deleteTarget)}
@@ -595,54 +1042,83 @@ export default function AdminUsersPage() {
         />
       )}
 
-      {/* ── Modal: Confirm Impersonate ── */}
+      {/* Modal: Confirm Impersonate */}
       {impersonateTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="bg-white dark:bg-[#0b1630] border border-cyan-200 dark:border-cyan-500/30 rounded-2xl p-6 w-full max-w-sm shadow-2xl space-y-4 transition-colors duration-200">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-cyan-50 dark:bg-cyan-500/15 flex items-center justify-center border border-cyan-200 dark:border-transparent">
-                <Eye size={18} className="text-cyan-600 dark:text-cyan-400" />
-              </div>
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="impersonate-modal-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0E2454]/55 backdrop-blur-[2px] p-4"
+          onClick={() => setImpersonateTarget(null)}
+        >
+          <div
+            className="bg-white border border-[#DCE4F0] rounded-2xl w-full max-w-sm shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 bg-[#0E2454] text-white flex items-center gap-3">
+              <span className="w-9 h-9 rounded-xl bg-white/12 flex items-center justify-center shrink-0">
+                <Eye size={17} aria-hidden="true" className="text-[#FACC15]" />
+              </span>
               <div>
-                <h3 className="text-sm font-bold text-slate-800 dark:text-white">Mulai Impersonasi</h3>
-                <p className="text-xs text-slate-500">Anda akan masuk sebagai pengguna ini.</p>
+                <h2
+                  id="impersonate-modal-title"
+                  className="text-sm font-extrabold"
+                >
+                  Mulai Impersonasi
+                </h2>
+                <p className="text-[11px] text-[#CBD5E1]">
+                  Masuk sebagai pengguna terpilih
+                </p>
               </div>
             </div>
-            <div className="bg-slate-50 dark:bg-slate-800/50 rounded-xl p-3 border border-slate-200 dark:border-slate-700/50">
-              <p className="text-xs text-slate-700 dark:text-slate-400">
-                <span className="font-semibold text-slate-900 dark:text-slate-200">{impersonateTarget.name}</span>{" "}
-                ({impersonateTarget.email})
-                {impersonateTarget.bidang && ` — Bidang ${impersonateTarget.bidang.name}`}
-              </p>
-              <p className="text-[10px] text-cyan-600 dark:text-cyan-400/70 mt-1 font-medium">
-                Token impersonasi berlaku selama 2 jam. Klik "Admin Panel" di header untuk kembali.
-              </p>
-            </div>
-            <div className="flex gap-3">
-              <button
-                onClick={() => setImpersonateTarget(null)}
-                className="flex-1 py-2.5 text-sm font-semibold rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
-              >
-                Batal
-              </button>
-              <button
-                onClick={() => handleImpersonate(impersonateTarget)}
-                className="flex-1 py-2.5 text-sm font-bold rounded-xl bg-cyan-500 hover:bg-cyan-600 text-white transition-all shadow-md shadow-cyan-500/20"
-              >
-                Mulai Impersonasi
-              </button>
+
+            <div className="p-5 space-y-4">
+              <div className="bg-[#F8FAFC] rounded-xl p-3.5 border border-[#E2E8F0]">
+                <p className="text-xs text-[#334155]">
+                  <strong className="text-[#0E2454]">
+                    {impersonateTarget.name}
+                  </strong>{" "}
+                  ({impersonateTarget.email})
+                  {impersonateTarget.bidang
+                    ? `, Bidang ${impersonateTarget.bidang.name}`
+                    : ""}
+                </p>
+                <p className="text-[11px] text-[#075985] mt-1.5 font-semibold">
+                  Token impersonasi berlaku selama 2 jam.
+                </p>
+              </div>
+
+              <div className="flex gap-3">
+                <button
+                  type="button"
+                  onClick={() => setImpersonateTarget(null)}
+                  className="flex-1 min-h-[42px] text-xs font-bold rounded-xl bg-[#F1F5F9] text-[#334155] hover:bg-[#E2E8F0] transition-colors cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleImpersonate(impersonateTarget)}
+                  className="flex-1 min-h-[42px] text-xs font-bold rounded-xl bg-[#0E2454] hover:bg-[#1B3B82] text-white transition-colors cursor-pointer"
+                >
+                  Mulai Impersonasi
+                </button>
+              </div>
             </div>
           </div>
         </div>
       )}
 
-      {/* ── Modal: Confirm Force Logout ── */}
+      {/* Modal: Confirm Force Logout */}
       {forceLogoutId !== null && (
         <ConfirmModal
           isOpen={forceLogoutId !== null}
           title="Force Logout Sesi"
           message="Apakah Anda yakin ingin memaksa pengguna ini keluar dari sesi aktif mereka?"
-          onConfirm={() => { handleForceLogout(forceLogoutId!); setForceLogoutId(null); }}
+          onConfirm={() => {
+            handleForceLogout(forceLogoutId);
+            setForceLogoutId(null);
+          }}
           onClose={() => setForceLogoutId(null)}
           confirmText="Force Logout"
           isDanger={true}
