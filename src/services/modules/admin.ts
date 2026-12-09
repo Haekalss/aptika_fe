@@ -1,4 +1,4 @@
-﻿import { api } from './client';
+import { api } from './client';
 // ==========================================
 // Admin User Management
 // ==========================================
@@ -12,6 +12,7 @@ export const createAdminUser = async (payload: {
   email: string;
   password?: string;
   role: string;
+  bidang_id?: number;
   is_active: number;
   position?: string;
   phone?: string;
@@ -27,6 +28,7 @@ export const updateAdminUser = async (
     email?: string;
     password?: string;
     role?: string;
+    bidang_id?: number;
     is_active?: number;
     position?: string;
     phone?: string;
