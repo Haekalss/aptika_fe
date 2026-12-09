@@ -18,6 +18,7 @@ import { DashboardGlobalRail } from "@/components/dashboard/DashboardGlobalRail"
 import { LogoutConfirmModal } from "@/components/auth/LogoutConfirmModal";
 import { isPersistentWorkspaceRoute } from "@/components/dashboard/moduleNavConfig";
 import { PageTransition } from "@/components/ui/PageTransition";
+import { TriColorBar } from "@/components/atomic";
 
 interface PersistentShellContextValue {
   openMobileRail: () => void;
@@ -98,22 +99,26 @@ export function PersistentAppShell({ children }: { children: React.ReactNode }) 
 
   return (
     <PersistentShellContext.Provider value={contextValue}>
-      <div className="min-h-dvh w-full flex bg-[#EEF2F7] text-[#0F172A]">
-        <Suspense fallback={null}>
-          <DashboardGlobalRail
-            cards={activeCards}
-            mobileOpen={mobileRailOpen}
-            onCloseMobile={() => setMobileRailOpen(false)}
-            onNavigate={(path) => router.push(path)}
-            onLogout={() => setLogoutModalOpen(true)}
-          />
-        </Suspense>
+      <div className="min-h-dvh w-full flex flex-col bg-[#0E2454] text-[#0F172A]">
+        <TriColorBar className="sticky top-0 z-50 print:hidden" />
 
-        <div
-          key={pathname}
-          className="page-enter-transition flex-1 min-w-0 flex flex-col bg-[#EEF2F7]"
-        >
-          {children}
+        <div className="flex-1 min-h-0 w-full flex bg-[#0E2454]">
+          <Suspense fallback={null}>
+            <DashboardGlobalRail
+              cards={activeCards}
+              mobileOpen={mobileRailOpen}
+              onCloseMobile={() => setMobileRailOpen(false)}
+              onNavigate={(path) => router.push(path)}
+              onLogout={() => setLogoutModalOpen(true)}
+            />
+          </Suspense>
+
+          <div
+            key={pathname}
+            className="page-enter-transition flex-1 min-w-0 flex flex-col bg-[#0E2454]"
+          >
+            {children}
+          </div>
         </div>
       </div>
 

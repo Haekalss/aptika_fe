@@ -159,14 +159,14 @@ export function DashboardGlobalRail({
 
       <aside
         aria-label="Navigasi Modul APTIKA"
-        className={`fixed inset-y-0 left-0 z-50 w-[256px] bg-[#0E2454] text-white flex flex-col transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0 shrink-0 print:hidden ${
+        className={`fixed inset-y-0 left-0 z-50 w-[256px] bg-[#0E2454] text-white flex flex-col transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] lg:sticky lg:top-[3px] lg:h-[calc(100dvh-3px)] lg:translate-x-0 shrink-0 print:hidden ${
           mobileOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full"
         }`}
       >
-        <TriColorBar />
+        <TriColorBar className="lg:hidden" />
 
         {/* Brand Header */}
-        <div className="px-5 h-16 flex items-center justify-between gap-2 border-b border-white/10 shrink-0">
+        <div className="px-5 h-14 flex items-center justify-between gap-2 shrink-0">
           <button
             type="button"
             onClick={() => {

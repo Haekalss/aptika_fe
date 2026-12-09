@@ -1,9 +1,21 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AlertCircle, CheckCircle2, GraduationCap } from "lucide-react";
+import { AlertCircle, CheckCircle2, GraduationCap, Printer } from "lucide-react";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { createMagang, getBidangs } from "@/services/api";
+import {
+  formatIndonesianTimestamp,
+  printMagangNda,
+} from "@/utils/magangNdaPrint";
+
+interface RegisteredMagangSummary {
+  id?: number;
+  nama: string;
+  namaKampus: string;
+  bidangLabel: string;
+  registeredAt: string;
+}
 
 interface BidangOption {
   id: number | string;
@@ -38,6 +50,12 @@ export function MagangRegistrationPanel({
   const [bidangsLoading, setBidangsLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [registeredInfo, setRegisteredInfo] =
+    useState<RegisteredMagangSummary | null>(null);
+  const [ndaNotice, setNdaNotice] = useState<{
+    type: "info" | "error";
+    text: string;
+  } | null>(null);
   const [error, setError] = useState("");
   const [cvFile, setCvFile] = useState<File | null>(null);
 
@@ -51,10 +69,14 @@ export function MagangRegistrationPanel({
     keterangan: "",
   });
 
-  const loadBidangs = () => {
-    setBidangsLoading(true);
+  useEffect(() => {
+    if (!isOpen && bidangs.length > 0) return;
+    if (bidangs.length > 0) return;
+
+    let active = true;
     getBidangs()
       .then((res) => {
+        if (!active) return;
         const list: BidangOption[] = Array.isArray(res)
           ? res
           : Array.isArray(res?.data)
@@ -69,28 +91,14 @@ export function MagangRegistrationPanel({
         }
       })
       .catch((err) => console.error("Gagal memuat bidang:", err))
-      .finally(() => setBidangsLoading(false));
-  };
+      .finally(() => {
+        if (active) setBidangsLoading(false);
+      });
 
-  useEffect(() => {
-    loadBidangs();
-  }, []);
-
-  useEffect(() => {
-    if (isOpen && bidangs.length === 0) {
-      loadBidangs();
-    }
-  }, [isOpen]);
-
-  // Auto-redirect back to Login smoothly 5 seconds after successful registration
-  useEffect(() => {
-    if (!success || !isOpen) return;
-    const timer = window.setTimeout(() => {
-      resetForm();
-      onBack();
-    }, 5000);
-    return () => window.clearTimeout(timer);
-  }, [success, isOpen]);
+    return () => {
+      active = false;
+    };
+  }, [isOpen, bidangs.length]);
 
   const resetForm = () => {
     setFormData({
@@ -104,6 +112,8 @@ export function MagangRegistrationPanel({
     });
     setCvFile(null);
     setSuccess(false);
+    setRegisteredInfo(null);
+    setNdaNotice(null);
     setError("");
   };
 
@@ -133,13 +143,34 @@ export function MagangRegistrationPanel({
       if (formData.keterangan) payload.append("keterangan", formData.keterangan);
       if (cvFile) payload.append("cv_magang", cvFile);
 
-      await createMagang(payload);
+      const res = await createMagang(payload);
+      const created = res?.data;
+      const matchedBidang = bidangs.find(
+        (b) => String(b.id) === String(formData.bidang_id)
+      );
+      const registeredAt =
+        created?.created_at || new Date().toISOString();
+
+      setRegisteredInfo({
+        id: typeof created?.id === "number" ? created.id : undefined,
+        nama: created?.nama || formData.nama,
+        namaKampus: created?.nama_kampus || formData.nama_kampus,
+        bidangLabel:
+          created?.bidang?.name ||
+          matchedBidang?.name ||
+          "Diskominfo Provinsi Jawa Barat",
+        registeredAt,
+      });
+      setNdaNotice(null);
       setSuccess(true);
-    } catch (err: any) {
-      if (err?.response?.status === 413) {
+    } catch (err: unknown) {
+      const apiErr = err as {
+        response?: { status?: number; data?: { message?: string } };
+      };
+      if (apiErr?.response?.status === 413) {
         setError("Gagal menyimpan data: Ukuran file terlalu besar (Maksimal 2MB).");
-      } else if (err?.response?.data?.message) {
-        setError(`Gagal menyimpan data: ${err.response.data.message}`);
+      } else if (apiErr?.response?.data?.message) {
+        setError(`Gagal menyimpan data: ${apiErr.response.data.message}`);
       } else {
         setError("Gagal menyimpan data. Pastikan semua kolom wajib telah diisi dengan benar.");
       }
@@ -147,6 +178,45 @@ export function MagangRegistrationPanel({
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handlePrintNdaNow = () => {
+    if (!registeredInfo) return;
+    const result = printMagangNda({
+      nama: registeredInfo.nama,
+      namaKampus: registeredInfo.namaKampus,
+      dateInput: registeredInfo.registeredAt,
+      sequenceNumber:
+        typeof registeredInfo.id === "number"
+          ? registeredInfo.id + 6
+          : undefined,
+    });
+
+    if (!result.ok) {
+      setNdaNotice({
+        type: "error",
+        text:
+          result.error ||
+          "Gagal membuka jendela cetak. Pastikan pop-up browser diizinkan.",
+      });
+      return;
+    }
+
+    if (typeof window !== "undefined" && registeredInfo.id) {
+      try {
+        const saved = localStorage.getItem("printed_nda_ids");
+        const existing: string[] = saved ? JSON.parse(saved) : [];
+        const updated = Array.from(
+          new Set([...existing.map(String), String(registeredInfo.id)])
+        );
+        localStorage.setItem("printed_nda_ids", JSON.stringify(updated));
+      } catch {}
+    }
+
+    setNdaNotice({
+      type: "info",
+      text: `Jendela cetak NDA (${result.nomorSurat}) telah dibuka dengan tanggal pendaftaran hari ini.`,
+    });
   };
 
   const currentStatus = computeStatusMagang(
@@ -188,27 +258,55 @@ export function MagangRegistrationPanel({
       </div>
 
       {success ? (
-        <div className="my-auto text-center py-8 space-y-4">
-          <div className="w-16 h-16 rounded-full bg-[#DCFCE7] text-[#008444] flex items-center justify-center mx-auto">
-            <CheckCircle2 size={32} aria-hidden="true" />
+        <div className="flex-1 flex flex-col items-center justify-center text-center py-2 space-y-3.5">
+          <div className="w-12 h-12 rounded-full bg-[#DCFCE7] text-[#007A42] flex items-center justify-center shrink-0">
+            <CheckCircle2 size={26} aria-hidden="true" />
           </div>
-          <h3 className="text-xl font-extrabold text-[#0F172A]">
-            Pendaftaran Berhasil Dikirim
-          </h3>
-          <p className="text-sm text-[#64748B] max-w-md mx-auto leading-relaxed">
-            Terima kasih, data pendaftaran magang Anda telah tersimpan. Tim
-            Diskominfo Provinsi Jawa Barat akan memverifikasi berkas Anda.
-          </p>
-          <p className="text-xs text-[#94A3B8]">
-            Otomatis kembali ke halaman login dalam 5 detik...
-          </p>
-          <div className="pt-1">
+
+          <div className="space-y-1 max-w-sm">
+            <h3 className="text-lg font-extrabold text-[#0F172A] tracking-tight">
+              Data Pendaftaran Tersimpan
+            </h3>
+            {registeredInfo && (
+              <p className="text-xs font-semibold text-[#0E2454] tabular-nums">
+                {registeredInfo.nama} ·{" "}
+                {formatIndonesianTimestamp(registeredInfo.registeredAt)}
+              </p>
+            )}
+            <p className="text-xs text-[#475569] leading-relaxed pt-0.5">
+              Cetak dokumen NDA sekarang untuk ditandatangani sebelum verifikasi.
+            </p>
+          </div>
+
+          {ndaNotice && (
+            <div
+              role={ndaNotice.type === "error" ? "alert" : "status"}
+              className={`max-w-sm w-full rounded-xl px-3 py-2 text-[11px] font-medium text-center ${
+                ndaNotice.type === "error"
+                  ? "bg-red-50 border border-red-200 text-red-800"
+                  : "bg-[#EEF3FA] border border-[#CBD5E1] text-[#0E2454]"
+              }`}
+            >
+              {ndaNotice.text}
+            </div>
+          )}
+
+          <div className="pt-1 flex flex-wrap items-center justify-center gap-2.5 w-full">
+            <button
+              type="button"
+              onClick={handlePrintNdaNow}
+              className="px-5 min-h-[44px] bg-[#0E2454] hover:bg-[#1B3B82] text-white font-bold text-xs sm:text-sm rounded-xl shadow-[0_6px_16px_rgba(14,36,84,0.22)] transition-colors cursor-pointer inline-flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B3B82] focus-visible:ring-offset-2"
+            >
+              <Printer size={16} aria-hidden="true" className="text-[#FACC15]" />
+              <span>Cetak Dokumen NDA</span>
+            </button>
+
             <button
               type="button"
               onClick={handleBack}
-              className="px-6 h-10 bg-[#1B3B82] hover:bg-[#142C61] text-white font-semibold text-sm rounded-xl transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B3B82]"
+              className="px-5 min-h-[44px] bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#334155] font-semibold text-xs sm:text-sm rounded-xl transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B3B82]"
             >
-              Kembali Sekarang
+              Kembali ke Login
             </button>
           </div>
         </div>
