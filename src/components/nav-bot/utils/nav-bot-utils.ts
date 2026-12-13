@@ -1,4 +1,4 @@
-import { NavRouteItem } from "@/lib/nav-bot/route-registry";
+import { NavRouteItem } from "@/lib/nav-bot/routing/route-registry";
 
 export interface ChatMessage {
   id: string;

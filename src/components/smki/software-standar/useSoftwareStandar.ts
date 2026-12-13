@@ -250,5 +250,7 @@ export function useSoftwareStandar() {
     getNextNomorKelompok, handleResetFilter, handleOpenExportModal, handleDoExport,
     handleOpenCreateModal, handleOpenAddToGroupModal, handleOpenEditModal,
     handleSubmitForm, handleOpenDeleteModal, handleConfirmDelete,
+    // Dipakai halaman untuk live-refresh setelah mini form NavBot menyimpan data.
+    refreshData: fetchList,
   };
 }

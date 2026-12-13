@@ -1,10 +1,3 @@
-import { GENERAL_ROUTES_1 } from "./routes/general-routes-1";
-import { GENERAL_ROUTES_2 } from "./routes/general-routes-2";
-import { SMKI_ROUTES_1 } from "./routes/smki-routes-1";
-import { SMKI_ROUTES_2 } from "./routes/smki-routes-2";
-import { SMKI_CREATE_ROUTES_1 } from "./routes/smki-create-routes-1";
-import { SMKI_CREATE_ROUTES_2 } from "./routes/smki-create-routes-2";
-
 export type UserRole = "user" | "admin";
 
 export interface MainModuleItem {
@@ -91,6 +84,8 @@ export const MAIN_MODULES: MainModuleItem[] = [
 ];
 
 export interface NavRouteItem {
+  /** Identifier stabil untuk route statis. Default: path route itu sendiri. */
+  routeId?: string;
   path: string;
   title: string;
   description: string;
@@ -99,12 +94,9 @@ export interface NavRouteItem {
   keywords: string[];
 }
 
+export type NavAction = "navigate" | "open_form" | "suggest" | "chat";
 
-export const NAV_ROUTE_REGISTRY: NavRouteItem[] = [
-  ...GENERAL_ROUTES_1,
-  ...GENERAL_ROUTES_2,
-  ...SMKI_ROUTES_1,
-  ...SMKI_ROUTES_2,
-  ...SMKI_CREATE_ROUTES_1,
-  ...SMKI_CREATE_ROUTES_2,
-];
+/** Skor matcher minimal agar navigasi boleh otomatis (tanpa konfirmasi). */
+export const NAV_AUTO_NAVIGATE_MIN_SCORE = 0.85;
+/** Confidence LLM minimal agar usulan route boleh otomatis dibuka. */
+export const NAV_LLM_AUTO_NAVIGATE_MIN_CONFIDENCE = 0.85;

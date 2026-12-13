@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { ShortFormConfig } from "@/lib/nav-bot/form-handlers";
+import { ShortFormConfig } from "@/lib/nav-bot/forms/form-handlers";
 
 interface NavBotMiniFormProps {
   formCfg: ShortFormConfig;

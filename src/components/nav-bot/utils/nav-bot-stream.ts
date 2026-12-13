@@ -1,4 +1,28 @@
-import { NavRouteItem, UserRole } from "@/lib/nav-bot/route-registry";
+import { NavHistoryMessage, truncateNavHistory } from "@/lib/nav-bot/llm/history";
+import { NavAction, NavRouteItem, UserRole } from "@/lib/nav-bot/routing/route-registry";
+
+export interface NavServerDecision {
+  status?: string;
+  action?: NavAction;
+  target?: NavRouteItem;
+  routeId?: string;
+  confidence?: number;
+  needsConfirmation?: boolean;
+  shortFormKey?: string;
+  reply?: string;
+  suggestions?: NavRouteItem[];
+}
+
+function isActionableDecision(payload: NavServerDecision): boolean {
+  return Boolean(
+    payload.action === "navigate" ||
+      payload.action === "open_form" ||
+      payload.action === "suggest" ||
+      payload.status === "matched" ||
+      payload.status === "short_form" ||
+      payload.status === "ambiguous"
+  );
+}
 
 export async function requestChatStream(
   query: string,
@@ -6,7 +30,9 @@ export async function requestChatStream(
   fallbackText: string,
   onJsonReply: (replyText: string) => void,
   onStreamStart: () => string,
-  onStreamChunk: (msgId: string, accumulated: string) => void
+  onStreamChunk: (msgId: string, accumulated: string) => void,
+  onDecision?: (payload: NavServerDecision) => boolean,
+  history: NavHistoryMessage[] = []
 ) {
   try {
     const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
@@ -16,13 +42,16 @@ export async function requestChatStream(
     const res = await fetch("/api/nav-bot", {
       method: "POST",
       headers,
-      body: JSON.stringify({ query, role }),
+      body: JSON.stringify({ query, role, messages: truncateNavHistory(history) }),
     });
     if (!res.ok) throw new Error("API error");
 
     const contentType = res.headers.get("content-type") ?? "";
     if (contentType.includes("application/json")) {
-      const apiResult = await res.json();
+      const apiResult = (await res.json()) as NavServerDecision;
+      if (onDecision && isActionableDecision(apiResult) && onDecision(apiResult)) {
+        return;
+      }
       onJsonReply(apiResult?.reply || fallbackText);
       return;
     }

@@ -3,10 +3,14 @@ import { NAV_ROUTE_REGISTRY, UserRole } from "./route-registry";
 import { normalizeText } from "./text-utils";
 
 export function matchDynamicRoute(queryNorm: string, role: UserRole): NavMatchResult | null {
-  const rfcMatch = queryNorm.match(/\b(?:tiket|ticket|rfc|pengerjaan)\s+(?:rfc[-\s]?)?([a-z0-9-]+)\b/i);
-  if (!rfcMatch?.[1]) return null;
+  const rfcMatch = queryNorm.match(/\b(?:tiket|ticket|rfc|pengerjaan)\s+(rfc[-\s]?)?([a-z0-9-]+)\b/i);
+  if (!rfcMatch?.[2]) return null;
 
-  const rfcCode = rfcMatch[1].toUpperCase();
+  // Format no_rfc sebenarnya RFC-YYYY-NNNN (PermohonanTi::generateNoRfc).
+  // Prefiks "RFC-" yang ikut tertulis pengguna tidak boleh hilang, dan
+  // kode tahun-sekuens polos (2026-0042) perlu dipulihkan ke format itu.
+  const captured = `${rfcMatch[1] ? "RFC-" : ""}${rfcMatch[2]}`.toUpperCase();
+  const rfcCode = /^\d{4}-/.test(captured) ? `RFC-${captured}` : captured;
   if (queryNorm.includes("admin") && role === "admin") {
     return {
       status: "matched",
@@ -127,7 +131,7 @@ export function matchSmallTalk(queryNorm: string, tokenCount: number): NavMatchR
     return { status: "chat", reply: "Sama-sama! Kabari lagi ya kalau butuh pindah ke halaman lain.", suggestions: [] };
   }
   if (/^(bantuan|help|tolong|cara pakai)/.test(queryNorm)) {
-    return { status: "chat", reply: "Cukup ketik tujuan Anda, misalnya: 'tambah aset', 'lapor insiden', 'nota dinas', atau 'buat spd'.", suggestions: [] };
+    return { status: "chat", reply: "Cukup ketik tujuan Anda. Contoh: pindah halaman ('nota dinas', 'tambah aset'), isi form langsung ('tambah daftar penyedia'), atau tanya data ('berapa total aset ti?').", suggestions: [] };
   }
   if (/^(oke|ok|siap|sip|mantap|bagus)$/.test(queryNorm)) {
     return { status: "chat", reply: "Siap! Silakan ketik halaman berikutnya jika masih ada yang ingin dibuka.", suggestions: [] };

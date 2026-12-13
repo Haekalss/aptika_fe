@@ -183,5 +183,7 @@ export function useDaftarPenyedia() {
     handleResetFilter, toggleSelect, toggleSelectPage,
     handleCreate, handleEdit, handleViewDetail, handleDeletePrompt,
     handleSaveForm, handleConfirmDelete, handleDoExport,
+    // Dipakai halaman untuk live-refresh setelah mini form NavBot menyimpan data.
+    refreshData: loadData,
   };
 }

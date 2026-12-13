@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect } from "react";
 import { PenyediaTable } from "@/components/smki/daftar-penyedia/PenyediaTable";
 import { PenyediaToolbar } from "@/components/smki/daftar-penyedia/PenyediaToolbar";
 import { PenyediaHeader } from "@/components/smki/daftar-penyedia/PenyediaHeader";
@@ -17,6 +17,19 @@ export default function DaftarPenyediaPage() {
   const { bidang } = useAuthStore();
   const dp = useDaftarPenyedia();
   useAutoOpenCreateModal(() => dp.setIsFormOpen(true));
+
+  // Live-refresh setelah data dibuat lewat mini form NavBot.
+  useEffect(() => {
+    const handleNavBotCreated = (e: Event) => {
+      const detail = (e as CustomEvent<{ path?: string }>).detail;
+      if (detail?.path === "/smki/daftar-penyedia") {
+        dp.refreshData();
+      }
+    };
+    window.addEventListener("navbot:data-created", handleNavBotCreated);
+    return () => window.removeEventListener("navbot:data-created", handleNavBotCreated);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const beritaAcaraBadge = (status: string) => {
     const ok = status === "Tersedia";

@@ -2,7 +2,7 @@ import {
   createPerangkatPribadi,
   JenisPerangkat,
 } from "@/services/smki/perangkatPribadiService";
-import type { ShortFormConfig } from "../form-handlers";
+import type { ShortFormConfig } from "./form-handlers";
 
 export const perangkatPribadiForm: ShortFormConfig = {
   key: "perangkat-pribadi",

@@ -50,6 +50,14 @@ export const SMKI_CREATE_ROUTES_2: NavRouteItem[] = [
     keywords: ["tambah evaluasi penyedia", "buat evaluasi penyedia"],
   },
   {
+    path: "/smki/evaluasi-penyedia/baru",
+    title: "Tambah Evaluasi Penyedia Baru",
+    description: "Buka halaman tambah evaluasi penyedia SMKI",
+    category: "SMKI",
+    allowedRoles: ["user", "admin"],
+    keywords: ["tambah evaluasi penyedia baru", "evaluasi penyedia baru", "nilai vendor baru"],
+  },
+  {
     path: "/smki/formulir-daftar-aset-virtualisasi?action=create&createId=btn-create-smki",
     title: "Tambah Aset Virtualisasi",
     description: "Buka form tambah aset virtualisasi SMKI",
@@ -72,6 +80,14 @@ export const SMKI_CREATE_ROUTES_2: NavRouteItem[] = [
     category: "SMKI",
     allowedRoles: ["user", "admin"],
     keywords: ["tambah hak akses ti", "buat hak akses ti"],
+  },
+  {
+    path: "/smki/hak-akses-ti/form",
+    title: "Form Hak Akses TI",
+    description: "Halaman formulir permintaan hak akses TI SMKI",
+    category: "SMKI",
+    allowedRoles: ["user", "admin"],
+    keywords: ["form hak akses ti", "formulir hak akses ti", "minta hak akses ti"],
   },
   {
     path: "/smki/laporan-kerusakan?action=create&createId=btn-create-smki",
@@ -128,5 +144,21 @@ export const SMKI_CREATE_ROUTES_2: NavRouteItem[] = [
     category: "SMKI",
     allowedRoles: ["user", "admin"],
     keywords: ["tambah user access matrix", "buat user access matrix"],
+  },
+  {
+    path: "/smki/perangkat-pribadi/tambah",
+    title: "Tambah Perangkat Pribadi",
+    description: "Buka halaman tambah perangkat pribadi (BYOD) SMKI",
+    category: "SMKI",
+    allowedRoles: ["user", "admin"],
+    keywords: ["tambah perangkat pribadi", "buat perangkat pribadi", "registrasi byod", "daftar perangkat pribadi"],
+  },
+  {
+    path: "/smki/rekomendasi-keamanan-web/input",
+    title: "Tambah Rekomendasi Keamanan Web",
+    description: "Buka halaman input evaluasi rekomendasi keamanan web SMKI",
+    category: "SMKI",
+    allowedRoles: ["user", "admin"],
+    keywords: ["tambah rekomendasi keamanan web", "input evaluasi keamanan web", "buat evaluasi keamanan web"],
   },
 ];

@@ -3,10 +3,10 @@
 import React from "react";
 import Image from "next/image";
 import { ArrowUpRight } from "lucide-react";
-import { SHORT_FORM_HANDLERS } from "@/lib/nav-bot/form-handlers";
-import { NavRouteItem } from "@/lib/nav-bot/route-registry";
+import { SHORT_FORM_HANDLERS } from "@/lib/nav-bot/forms/form-handlers";
+import { NavRouteItem } from "@/lib/nav-bot/routing/route-registry";
 import NavBotMiniForm from "./NavBotMiniForm";
-import { ChatMessage } from "./nav-bot-utils";
+import { ChatMessage } from "../utils/nav-bot-utils";
 
 interface NavBotMessageListProps {
   messages: ChatMessage[];

@@ -34,6 +34,14 @@ export const SMKI_ROUTES_2: NavRouteItem[] = [
     keywords: ["fr042", "fr-042", "rekomendasi keamanan", "minimum keamanan"],
   },
   {
+    path: "/smki/rekomendasi-keamanan-web",
+    title: "SMKI - Rekomendasi Keamanan Web",
+    description: "Evaluasi rekomendasi keamanan web dan estimasi kepatuhan aplikasi",
+    category: "SMKI",
+    allowedRoles: ["user", "admin"],
+    keywords: ["rekomendasi keamanan web", "evaluasi keamanan web", "keamanan web", "kepatuhan keamanan web"],
+  },
+  {
     path: "/smki/hak-akses-fisik",
     title: "SMKI - Hak Akses Fisik",
     description: "Kontrol hak akses fisik ruang server/kantor",

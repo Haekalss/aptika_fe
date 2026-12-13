@@ -2,7 +2,7 @@ import {
   createDaftarRekaman,
   fetchDaftarRekamanLookup,
 } from "@/services/smki/daftarRekamanService";
-import type { ShortFormConfig } from "../form-handlers";
+import type { ShortFormConfig } from "./form-handlers";
 
 export const daftarRekamanForm: ShortFormConfig = {
   key: "daftar-rekaman",

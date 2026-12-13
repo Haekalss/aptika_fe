@@ -6,7 +6,9 @@
     "dev": "next dev --webpack",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "navbot:audit": "node scripts/navbot-route-audit.mjs",
+    "navbot:audit:strict": "node scripts/navbot-route-audit.mjs --strict"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.133",
@@ -28,6 +30,7 @@
     "react-hot-toast": "^2.6.0",
     "recharts": "^3.8.1",
     "xlsx": "^0.18.5",
+    "zod": "^4.3.6",
     "zustand": "^5.0.12"
   },
   "devDependencies": {
