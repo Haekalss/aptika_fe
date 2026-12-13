@@ -97,6 +97,13 @@ const registeredBases = new Set(registry.keys());
 const byCategory = { preauth: [], dynamic: [], print: [], intentional: [], navigable: [] };
 for (const route of pages) byCategory[categoryOf(route)].push(route);
 
+// Rute create yang memakai createId wajib menyertakan action=create —
+// satu-satunya pemicu auto-open yang kini sah (Fase 2 perbaikan).
+const createIdWithoutAction = [...registry.values()]
+  .flat()
+  .filter((full) => full.includes("createId=") && !full.includes("action=create"))
+  .sort();
+
 const missing = byCategory.navigable.filter((route) => !registeredBases.has(route)).sort();
 const dead = [...registeredBases]
   .filter((base) => !pages.includes(base))
@@ -108,6 +115,7 @@ const report = {
   totalRegistryBasePaths: registeredBases.size,
   missingFromRegistry: missing,
   deadRegistryRoutes: dead,
+  createIdWithoutAction,
   intentionalExclusions: byCategory.intentional
     .map((route) => ({ route, reason: INTENTIONAL_EXCLUSIONS.get(route) }))
     .sort((a, b) => a.route.localeCompare(b.route)),
@@ -128,16 +136,18 @@ if (asJson) {
   for (const route of missing) console.log(`  MISSING  ${route}`);
   console.log(`--- Dead route registry (${dead.length}) ---`);
   for (const item of dead) console.log(`  DEAD     ${item.path}  (terdaftar sebagai: ${item.registeredAs.join(", ")})`);
+  console.log(`--- createId tanpa action=create (${createIdWithoutAction.length}) ---`);
+  for (const route of createIdWithoutAction) console.log(`  CREATEID ${route}`);
   console.log(`--- Pengecualian disengaja (${report.intentionalExclusions.length}) ---`);
   for (const item of report.intentionalExclusions) console.log(`  EXCLUDED ${item.route} — ${item.reason}`);
   console.log("");
   console.log(
-    missing.length === 0 && dead.length === 0
+    missing.length === 0 && dead.length === 0 && createIdWithoutAction.length === 0
       ? "OK: tidak ada drift antara halaman FE dan registry NavBot."
       : "Ada drift — perbaiki registry (src/lib/nav-bot/routing/routes/) atau tambah pengecualian eksplisit di script ini bila disengaja."
   );
 }
 
-if (strict && (missing.length > 0 || dead.length > 0)) {
+if (strict && (missing.length > 0 || dead.length > 0 || createIdWithoutAction.length > 0)) {
   process.exitCode = 1;
 }

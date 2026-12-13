@@ -1,6 +1,6 @@
 "use client";
 
-import type { Dispatch, SetStateAction } from "react";
+import { useState, type Dispatch, type SetStateAction } from "react";
 import { useRouter } from "next/navigation";
 import type { NavHistoryMessage } from "@/lib/nav-bot/llm/history";
 import { NAV_SUCCESS_REPLIES } from "@/lib/nav-bot/routing/keywords";
@@ -9,11 +9,13 @@ import type { NavRouteItem, UserRole } from "@/lib/nav-bot/routing/route-registr
 import { requestChatStream, requestMatchedReply } from "../utils/nav-bot-stream";
 import {
   ChatMessage,
+  createSendGuard,
   getCurrentTime,
   getNow,
   MAX_SESSION_MS,
   nextMessageId,
   pickRandomReply,
+  type SendGuard,
 } from "../utils/nav-bot-utils";
 
 interface UseNavBotSendQueryOptions {
@@ -49,7 +51,13 @@ export function useNavBotSendQuery(options: UseNavBotSendQueryOptions) {
     handleShortFormIntent,
   } = options;
 
-  return (query: string) => {
+  const [sendGuard] = useState<SendGuard>(createSendGuard);
+  const [isSending, setIsSending] = useState(false);
+
+  const sendQuery = async (query: string) => {
+    if (!sendGuard.tryAcquire()) return;
+    setIsSending(true);
+    try {
     const now = getNow();
     if (!sessionExpiresAt) setSessionExpiresAt(now + MAX_SESSION_MS);
     setLastActivityAt(now);
@@ -80,8 +88,16 @@ export function useNavBotSendQuery(options: UseNavBotSendQueryOptions) {
       return;
     }
 
+    // Balasan terminal (smalltalk sapaan): jawab lokal, tanpa panggilan server/LLM.
+    if (result.status === "chat" && result.terminalReply && result.reply) {
+      setIsTyping(false);
+      appendHistory("assistant", result.reply);
+      setMessages((prev) => [...prev, { id: nextMessageId("b"), sender: "bot", text: result.reply!, time: getCurrentTime() }]);
+      return;
+    }
+
     const fallbackText = result.reply || "Hmm, saya belum menemukan halaman itu untuk role Anda. Coba ketik misalnya: 'tambah aset', 'notulen', atau 'spd'.";
-    void requestChatStream(
+    await requestChatStream(
       query, role, fallbackText,
       (text) => { setIsTyping(false); appendHistory("assistant", text); setMessages((prev) => [...prev, { id: nextMessageId("b"), sender: "bot", text, time: getCurrentTime(), suggestions: result.suggestions }]); },
       () => { const id = nextMessageId("b"); setIsTyping(false); setMessages((prev) => [...prev, { id, sender: "bot", text: "", time: getCurrentTime(), suggestions: result.suggestions }]); return id; },
@@ -130,5 +146,11 @@ export function useNavBotSendQuery(options: UseNavBotSendQueryOptions) {
       },
       priorHistory
     );
+    } finally {
+      sendGuard.release();
+      setIsSending(false);
+    }
   };
+
+  return { isSending, sendQuery };
 }

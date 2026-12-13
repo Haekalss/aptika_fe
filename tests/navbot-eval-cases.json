@@ -41,5 +41,16 @@
 
   { "id": "multi-01", "category": "multi_turn", "query": "buka halaman itu", "role": "user", "history": [{ "role": "user", "content": "buka nota dinas" }, { "role": "assistant", "content": "Baik, halaman Nota Dinas dibuka." }], "expect": { "kind": "requires_llm" } },
   { "id": "multi-02", "category": "multi_turn", "query": "ada berapa jumlahnya?", "role": "user", "history": [{ "role": "user", "content": "berapa total aset ti?" }, { "role": "assistant", "content": "Total aset ti ada 42." }], "expect": { "kind": "requires_llm" } },
-  { "id": "multi-03", "category": "multi_turn", "query": "tambah satu lagi", "role": "user", "history": [{ "role": "user", "content": "tambah daftar penyedia" }, { "role": "assistant", "content": "Data penyedia berhasil disimpan." }], "expect": { "kind": "requires_llm" } }
+  { "id": "multi-03", "category": "multi_turn", "query": "tambah satu lagi", "role": "user", "history": [{ "role": "user", "content": "tambah daftar penyedia" }, { "role": "assistant", "content": "Data penyedia berhasil disimpan." }], "expect": { "kind": "requires_llm" } },
+
+  { "id": "sem-01", "category": "semantic", "query": "tempat kerja saya", "role": "user", "expect": { "kind": "requires_llm" } },
+  { "id": "sem-02", "category": "semantic", "query": "jalan-jalan dinas", "role": "user", "expect": { "kind": "requires_llm" } },
+  { "id": "sem-03", "category": "semantic", "query": "catatan rapat", "role": "user", "expect": { "kind": "requires_llm" } },
+
+  { "id": "sup-01", "category": "suppression", "query": "oke", "role": "user", "expect": { "kind": "no_navigate" } },
+  { "id": "sup-02", "category": "suppression", "query": "semangat ya", "role": "user", "expect": { "kind": "no_navigate" } },
+  { "id": "sup-03", "category": "suppression", "query": "berapa total pengguna aptika?", "role": "user", "expect": { "kind": "no_navigate" } },
+  { "id": "sup-04", "category": "suppression", "query": "cuaca jakarta hari ini", "role": "user", "expect": { "kind": "no_navigate" } },
+  { "id": "sup-05", "category": "suppression", "query": "zzzz qqqq", "role": "user", "expect": { "kind": "no_navigate" } },
+  { "id": "sup-06", "category": "suppression", "query": "halaman apa saja di smki?", "role": "user", "expect": { "kind": "no_navigate" } }
 ]

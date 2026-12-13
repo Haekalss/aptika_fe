@@ -24,7 +24,12 @@ Module._resolveFilename = function resolveWithAlias(request, ...args) {
   return originalResolveFilename.call(this, request, ...args);
 };
 
-const { matchNavigationIntent } = require('../src/lib/nav-bot/routing/matcher.ts');
+const {
+  canEscalateToSuggestion,
+  isQuestionLikeQuery,
+  matchNavigationIntent,
+} = require('../src/lib/nav-bot/routing/matcher.ts');
+const { createSendGuard } = require('../src/components/nav-bot/utils/nav-bot-utils.ts');
 const {
   SHORT_FORM_HANDLERS,
   getShortFormErrorMessage,
@@ -86,4 +91,52 @@ test('pemetaan error API: pesan field 422 ditampilkan, bukan teks generik axios'
 
   assert.match(getShortFormErrorMessage(new Error('Request failed with status code 500')), /Gagal menyimpan/);
   assert.equal(getShortFormErrorMessage(new Error('Koneksi putus')), 'Koneksi putus');
+});
+
+// ─── Fase 5 perbaikan: satu classifier pertanyaan + send guard ─────
+
+test('classifier pertanyaan terpadu mengenali tanya/bertanya dan kata data', () => {
+  assert.equal(isQuestionLikeQuery('aku hanya bertanya soal aset'), true);
+  assert.equal(isQuestionLikeQuery('saya mau tanya menu smki'), true);
+  assert.equal(isQuestionLikeQuery('tampilkan data aset ti'), true);
+  assert.equal(isQuestionLikeQuery('rekap tugas saya'), true);
+  assert.equal(isQuestionLikeQuery('buka halaman nota dinas'), false);
+});
+
+test('matcher dan gerbang eskalasi memakai classifier yang sama untuk kata tanya', () => {
+  const result = matchNavigationIntent('aku hanya bertanya soal aset', 'user');
+  assert.equal(result.status, 'chat');
+  assert.equal(canEscalateToSuggestion(result, 'aku hanya bertanya soal aset'), false);
+  assert.equal(canEscalateToSuggestion({}, 'tampilkan data aset ti'), false);
+});
+
+test('createSendGuard: akuisisi kedua ditolak sampai release', () => {
+  const guard = createSendGuard();
+  assert.equal(guard.isBusy(), false);
+  assert.equal(guard.tryAcquire(), true);
+  assert.equal(guard.isBusy(), true);
+  assert.equal(guard.tryAcquire(), false, 'pengiriman kedua harus diabaikan saat sibuk');
+  guard.release();
+  assert.equal(guard.isBusy(), false);
+  assert.equal(tryAcquireAgain(guard), true);
+});
+
+function tryAcquireAgain(guard) {
+  return guard.tryAcquire();
+}
+
+test('widget mengunci input selama mengirim dan reset sesi membersihkan state form', () => {
+  const widget = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'components', 'nav-bot', 'NavBotWidget.tsx'), 'utf8');
+  const sendHook = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'components', 'nav-bot', 'hooks', 'useNavBotSendQuery.ts'), 'utf8');
+  const miniFormHook = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'components', 'nav-bot', 'hooks', 'useNavBotMiniForm.ts'), 'utf8');
+
+  assert.match(sendHook, /tryAcquire\(\)/);
+  assert.match(sendHook, /await requestChatStream\(/);
+  assert.match(widget, /disabled=\{isSending\}/);
+  assert.match(miniFormHook, /const resetFormState =/);
+  assert.match(widget, /resetFormRef\.current = resetFormState/);
+  assert.match(widget, /resetFormRef\.current\?\.\(\)/);
 });

@@ -5,12 +5,13 @@ import { Send } from "lucide-react";
 
 interface NavBotInputProps {
   input: string;
+  disabled?: boolean;
   inputRef: RefObject<HTMLInputElement | null>;
   onInputChange: (value: string) => void;
   onSubmit: () => void;
 }
 
-export default function NavBotInput({ input, inputRef, onInputChange, onSubmit }: NavBotInputProps) {
+export default function NavBotInput({ input, disabled, inputRef, onInputChange, onSubmit }: NavBotInputProps) {
   return (
     <form
       onSubmit={(e) => {
@@ -22,6 +23,7 @@ export default function NavBotInput({ input, inputRef, onInputChange, onSubmit }
       <input
         ref={inputRef}
         type="text"
+        disabled={disabled}
         value={input}
         onChange={(e) => onInputChange(e.target.value)}
         placeholder="Ketik tujuan (misal: tambah aset, nodin)..."
@@ -29,7 +31,7 @@ export default function NavBotInput({ input, inputRef, onInputChange, onSubmit }
       />
       <button
         type="submit"
-        disabled={!input.trim()}
+        disabled={!input.trim() || disabled}
         className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:pointer-events-none text-white shadow-xs active:scale-95 transition-all shrink-0"
         aria-label="Kirim"
       >

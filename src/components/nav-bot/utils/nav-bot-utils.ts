@@ -60,3 +60,25 @@ export function nextMessageId(suffix: string): string {
 export function pickRandomReply(replies: string[]): string {
   return replies[Math.floor(Math.random() * replies.length)];
 }
+
+export interface SendGuard {
+  tryAcquire: () => boolean;
+  release: () => void;
+  isBusy: () => boolean;
+}
+
+/** Kunci pengiriman tunggal (Fase 5): satu request aktif dalam satu waktu. */
+export function createSendGuard(): SendGuard {
+  let busy = false;
+  return {
+    tryAcquire: () => {
+      if (busy) return false;
+      busy = true;
+      return true;
+    },
+    release: () => {
+      busy = false;
+    },
+    isBusy: () => busy,
+  };
+}

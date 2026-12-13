@@ -7,8 +7,10 @@ import {
   streamNavBotReply,
   suggestNavRouteWithLlm,
 } from "@/lib/nav-bot/llm/llm";
+import { getBearerTokenKey, verifyNavBotUser } from "@/lib/nav-bot/llm/auth";
 import { sanitizeNavHistory } from "@/lib/nav-bot/llm/history";
-import { matchNavigationIntent, isGibberishOrAmbiguous, isQuestionLikeQuery } from "@/lib/nav-bot/routing/matcher";
+import { recordNavDecision } from "@/lib/nav-bot/llm/decision-alerts";
+import { canEscalateToSuggestion, matchNavigationIntent, isGibberishOrAmbiguous } from "@/lib/nav-bot/routing/matcher";
 import { createSlidingWindowLimiter, getNavBotRateLimitKey } from "@/lib/nav-bot/llm/rate-limit";
 import { getNavRouteId, UserRole } from "@/lib/nav-bot/routing/route-registry";
 
@@ -17,10 +19,26 @@ const rateLimitPerMinute = (() => {
   return Number.isFinite(parsed) ? parsed : 30;
 })();
 const navBotLimiter = createSlidingWindowLimiter(rateLimitPerMinute, 60_000);
+const navBotUserLimiter = createSlidingWindowLimiter(rateLimitPerMinute, 60_000);
 
-function logDecision(fields: Record<string, unknown>) {
-  console.info("[nav-bot] decision", JSON.stringify(fields));
+function logDecision(fields: Record<string, unknown> & { _alertQuery?: string }) {
+  const { _alertQuery, ...safeFields } = fields;
+  const alert = recordNavDecision(safeFields, _alertQuery ?? "");
+  console.info(
+    "[nav-bot] decision",
+    JSON.stringify(alert ? { ...safeFields, alert } : safeFields)
+  );
+  if (alert) {
+    console.error("[nav-bot] ALERT", JSON.stringify({ alert, ...safeFields }));
+  }
 }
+
+function chatResponse(reply: string, status = 200) {
+  return NextResponse.json({ status: "chat", action: "chat", reply }, { status });
+}
+
+const RATE_LIMIT_REPLY =
+  "Maaf, terlalu banyak permintaan dalam satu menit. Tunggu sebentar lalu coba lagi ya.";
 
 async function replyWithTimeout(title: string): Promise<string | null> {
   const replyPromise = generateNavSuccessReply(title);
@@ -32,19 +50,26 @@ export async function POST(req: NextRequest) {
   try {
     if (!navBotLimiter.check(getNavBotRateLimitKey(req.headers))) {
       logDecision({ status: "chat", action: "chat", reason: "rate_limited" });
-      return NextResponse.json(
-        {
-          status: "chat",
-          action: "chat",
-          reply: "Maaf, terlalu banyak permintaan dalam satu menit. Tunggu sebentar lalu coba lagi ya.",
-        },
-        { status: 429 }
-      );
+      return chatResponse(RATE_LIMIT_REPLY, 429);
+    }
+
+    // Fase 1: autentikasi wajib — role diturunkan dari token, bukan body.
+    const authHeader = req.headers.get("authorization");
+    const authUser = await verifyNavBotUser(authHeader);
+    if (!authUser) {
+      logDecision({ status: "chat", action: "chat", reason: "unauthenticated" });
+      return chatResponse("Sesi Anda berakhir. Silakan login kembali untuk memakai Asisten Navigasi Aptika.", 401);
+    }
+
+    const userKey = getBearerTokenKey(authHeader);
+    if (userKey && !navBotUserLimiter.check(`user:${userKey}`)) {
+      logDecision({ status: "chat", action: "chat", reason: "rate_limited_user" });
+      return chatResponse(RATE_LIMIT_REPLY, 429);
     }
 
     const body = await req.json();
     const query = typeof body?.query === "string" ? body.query : "";
-    const role: UserRole = body?.role === "admin" ? "admin" : "user";
+    const role: UserRole = authUser.role;
     // Riwayat percakapan dari client — selalu disanitasi ulang di server.
     const history = sanitizeNavHistory(body?.messages);
     const llmNavigationEnabled = isLlmNavNavigationEnabled();
@@ -65,13 +90,21 @@ export async function POST(req: NextRequest) {
         confidence: decision.confidence,
         needsConfirmation: decision.needsConfirmation,
         llmNavigationEnabled,
+        _alertQuery: query,
       });
       return NextResponse.json(decision);
     }
 
     if (result.status === "chat" || result.status === "not_found") {
+      // Balasan deterministik final (smalltalk sapaan): jangan dieskalasi
+      // ke suggestion LLM/semantik — bug "halo" diarahkan ke Dashboard.
+      if (result.terminalReply && result.reply) {
+        logDecision({ status: "chat", action: "chat", reason: "terminal_reply", llmNavigationEnabled, _alertQuery: query });
+        return NextResponse.json(result);
+      }
+
       if (isGibberishOrAmbiguous(query)) {
-        logDecision({ status: "chat", action: "chat", reason: "gibberish", llmNavigationEnabled });
+        logDecision({ status: "chat", action: "chat", reason: "gibberish", llmNavigationEnabled, _alertQuery: query });
         return NextResponse.json({
           ...result,
           status: "chat",
@@ -80,7 +113,7 @@ export async function POST(req: NextRequest) {
       }
 
       if (isOffTopicForNavBot(query)) {
-        logDecision({ status: "chat", action: "chat", reason: "off_topic", llmNavigationEnabled });
+        logDecision({ status: "chat", action: "chat", reason: "off_topic", llmNavigationEnabled, _alertQuery: query });
         return NextResponse.json({
           ...result,
           status: "chat",
@@ -89,7 +122,9 @@ export async function POST(req: NextRequest) {
       }
 
       // Pertanyaan/data dijawab jalur chat; usulan navigasi hanya untuk intent berpindah halaman.
-      const suggestion = isQuestionLikeQuery(query) ? null : await suggestNavRouteWithLlm(query, role, history);
+      const suggestion = canEscalateToSuggestion(result, query)
+        ? await suggestNavRouteWithLlm(query, role, history)
+        : null;
       if (suggestion) {
         const decision = {
           status: "matched" as const,
@@ -112,14 +147,14 @@ export async function POST(req: NextRequest) {
           source: "llm",
           historyMessages: history.length,
           llmNavigationEnabled,
+          _alertQuery: query,
         });
         return NextResponse.json(decision);
       }
 
-      const authHeader = req.headers.get("authorization") ?? undefined;
-      const streamResult = streamNavBotReply(query, role, authHeader, history);
+      const streamResult = streamNavBotReply(query, role, authHeader ?? undefined, history);
       if (streamResult) {
-        logDecision({ status: "chat", action: "chat", reason: "llm_stream", historyMessages: history.length, llmNavigationEnabled });
+        logDecision({ status: "chat", action: "chat", reason: "llm_stream", historyMessages: history.length, llmNavigationEnabled, _alertQuery: query });
         return streamResult.toTextStreamResponse();
       }
     }
@@ -140,6 +175,7 @@ export async function POST(req: NextRequest) {
       routeId: decision.routeId,
       confidence: decision.confidence,
       llmNavigationEnabled,
+      _alertQuery: query,
     });
     return NextResponse.json(decision);
   } catch (error) {

@@ -47,6 +47,14 @@ export function useNavBotMiniForm({
     }
   };
 
+  /** Bersihkan seluruh state form (dipakai saat sesi reset / ganti user). */
+  const resetFormState = () => {
+    setActiveFormMsgId(null);
+    setFormValues({});
+    setDynamicFormOptions({});
+    setIsSubmittingForm(false);
+  };
+
   const handleMiniFormCancel = () => {
     setActiveFormMsgId(null);
     setFormValues({});
@@ -87,5 +95,6 @@ export function useNavBotMiniForm({
     handleMiniFormSubmit,
     handleMiniFormCancel,
     handleShortFormIntent,
+    resetFormState,
   };
 }

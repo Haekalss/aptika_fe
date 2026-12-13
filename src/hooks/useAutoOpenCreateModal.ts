@@ -19,16 +19,11 @@ export function useAutoOpenCreateModal(onOpen: () => void) {
     const createId = params.get("createId");
     const currentKey = `${pathname}:${action ?? ""}:${createId ?? ""}`;
 
-    if ((action === "create" || createId) && triggeredKeyRef.current !== currentKey) {
+    // Hanya action=create yang membuka modal. createId TIDAK lagi
+    // memicu klik DOM arbitrer dari parameter URL (keamanan tautan).
+    if (action === "create" && triggeredKeyRef.current !== currentKey) {
       triggeredKeyRef.current = currentKey;
-      if (action === "create") {
-        onOpenRef.current();
-      } else if (createId) {
-        const timer = setTimeout(() => {
-          document.getElementById(createId)?.click();
-        }, 150);
-        return () => clearTimeout(timer);
-      }
+      onOpenRef.current();
     }
   }, [pathname]);
 }

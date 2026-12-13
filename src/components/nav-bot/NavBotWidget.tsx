@@ -40,11 +40,14 @@ export default function NavBotWidget() {
   const inputRef = useRef<HTMLInputElement>(null);
   const listEndRef = useRef<HTMLDivElement>(null);
 
+  const resetFormRef = useRef<(() => void) | null>(null);
+
   const resetConversation = useCallback(() => {
     setMessages([WELCOME_MESSAGE]);
     setSessionExpiresAt(null);
     setLastActivityAt(null);
     setInput("");
+    resetFormRef.current?.();
   }, []);
 
   const { appendHistory, upsertLastAssistantHistory, snapshotHistory, resetHistory } =
@@ -59,11 +62,16 @@ export default function NavBotWidget() {
     handleMiniFormSubmit,
     handleMiniFormCancel,
     handleShortFormIntent,
+    resetFormState,
   } = useNavBotMiniForm({
     pathname: pathname ?? "",
     appendHistory,
     setMessages,
     setIsTyping,
+  });
+
+  useEffect(() => {
+    resetFormRef.current = resetFormState;
   });
 
   useEffect(() => {
@@ -86,14 +94,6 @@ export default function NavBotWidget() {
   useEffect(() => {
     listEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, isOpen, isTyping]);
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const createId = new URLSearchParams(window.location.search).get("createId");
-    if (!createId) return;
-    const timer = setTimeout(() => document.getElementById(createId)?.click(), 350);
-    return () => clearTimeout(timer);
-  }, [pathname]);
 
   useEffect(() => {
     if (!sessionExpiresAt || !lastActivityAt) return;
@@ -128,7 +128,7 @@ export default function NavBotWidget() {
     router.push(route.path);
   };
 
-  const sendQuery = useNavBotSendQuery({
+  const { sendQuery, isSending } = useNavBotSendQuery({
     role,
     sessionExpiresAt,
     setSessionExpiresAt,
@@ -164,6 +164,7 @@ export default function NavBotWidget() {
 
           <NavBotInput
             input={input}
+            disabled={isSending}
             inputRef={inputRef}
             onInputChange={(value) => {
               setInput(value);
@@ -171,7 +172,7 @@ export default function NavBotWidget() {
             }}
             onSubmit={() => {
               const q = input.trim();
-              if (q) sendQuery(q);
+              if (q) void sendQuery(q);
             }}
           />
         </div>

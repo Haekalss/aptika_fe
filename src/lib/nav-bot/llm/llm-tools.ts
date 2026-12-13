@@ -2,18 +2,14 @@ import { tool } from "ai";
 import { z } from "zod";
 import { getNavRouteId, NAV_ROUTE_REGISTRY, validateNavRouteTarget } from "../routing/route-registry";
 import type { UserRole } from "../routing/route-registry";
-
-const BACKEND_API_URL = process.env.NEXT_PUBLIC_API_URL?.replace(/\/+$/, "");
+import { getBackendApiUrl } from "./llm-model";
 
 async function fetchBackendJson(path: string, authHeader?: string) {
-  if (!BACKEND_API_URL) {
-    return { error: "Konfigurasi NEXT_PUBLIC_API_URL belum diatur." };
-  }
   if (!authHeader) {
     return { error: "Autentikasi pengguna tidak ditemukan." };
   }
   try {
-    const res = await fetch(`${BACKEND_API_URL}${path}`, {
+    const res = await fetch(`${getBackendApiUrl()}${path}`, {
       headers: {
         Authorization: authHeader,
         Accept: "application/json",

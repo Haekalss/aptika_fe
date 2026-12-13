@@ -77,6 +77,14 @@ function assertCase(c) {
       assert.notEqual(result.status, 'matched', `${c.id}: tidak boleh auto-navigate`);
       break;
     }
+    case 'no_navigate': {
+      // Suppression: tidak boleh auto-navigate dari matcher deterministik.
+      // (Keputusan akhir server diuji terpisah di navbot-precedence.test.cjs.)
+      const autoNavigates =
+        (result.status === 'matched' && !result.needsConfirmation) || result.status === 'short_form';
+      assert.equal(autoNavigates, false, `${c.id}: tidak boleh auto-navigate (dapat ${result.status}/${result.action})`);
+      break;
+    }
     case 'requires_llm': {
       // Dinilai manual di staging — lihat docs/navbot-rollout.md.
       break;
@@ -89,7 +97,7 @@ function assertCase(c) {
 test('dataset evaluasi memiliki cakupan kategori yang disyaratkan fase 6', () => {
   assert.ok(cases.length >= 30, `dataset harus >= 30 kasus, kini ${cases.length}`);
   const categories = new Set(cases.map((c) => c.category));
-  for (const required of ['navigate', 'short_form', 'data_question', 'off_topic', 'casual', 'ambiguous', 'multi_turn']) {
+  for (const required of ['navigate', 'short_form', 'data_question', 'off_topic', 'casual', 'ambiguous', 'multi_turn', 'suppression']) {
     assert.ok(categories.has(required), `kategori ${required} tidak ada di dataset`);
   }
 });

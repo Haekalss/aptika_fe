@@ -115,26 +115,30 @@ export function getRandomAmbiguousReply(): string {
   return AMBIGUOUS_REPLIES[Math.floor(Math.random() * AMBIGUOUS_REPLIES.length)];
 }
 
-export function matchSmallTalk(queryNorm: string, tokenCount: number): NavMatchResult | null {
-  if (tokenCount > 2) return null;
+export function matchSmallTalk(queryNorm: string): NavMatchResult | null {
+  // Hitung kata mentah, bukan token hasil stopword-filter: "halo buka nota
+  // dinas" adalah 4 kata (tidak boleh tertelan sebagai sapaan), meski
+  // tokenize() membuang "halo"/"buka" sehingga tersisa 2 token.
+  const wordCount = queryNorm.trim().split(/\s+/).filter(Boolean).length;
+  if (wordCount > 2) return null;
 
   if (/^(halo|hai|hello|hi|assalamualaikum|permisi|pagi|siang|sore|malam)\b/.test(queryNorm)) {
-    return { status: "chat", reply: "Halo! Ada yang bisa saya bantu? Ketik saja nama halaman atau form yang ingin Anda buka.", suggestions: [] };
+    return { status: "chat", reply: "Halo! Ada yang bisa saya bantu? Ketik saja nama halaman atau form yang ingin Anda buka.", suggestions: [], terminalReply: true };
   }
   if (/apa kabar|gimana kabar/.test(queryNorm)) {
-    return { status: "chat", reply: "Kabar baik! Saya selalu siap bantu mengarahkan Anda ke halaman atau form di Aptika Tools.", suggestions: [] };
+    return { status: "chat", reply: "Kabar baik! Saya selalu siap bantu mengarahkan Anda ke halaman atau form di Aptika Tools.", suggestions: [], terminalReply: true };
   }
   if (/siapa kamu|kamu siapa|tentang bot/.test(queryNorm)) {
-    return { status: "chat", reply: "Saya Asisten Navigasi Aptika. Saya bisa membantu Anda melompat ke halaman tujuan atau langsung membuka form input data.", suggestions: [] };
+    return { status: "chat", reply: "Saya Asisten Navigasi Aptika. Saya bisa membantu Anda melompat ke halaman tujuan atau langsung membuka form input data.", suggestions: [], terminalReply: true };
   }
   if (/^(makasih|terima kasih|thanks|thank you|nuhun)/.test(queryNorm)) {
-    return { status: "chat", reply: "Sama-sama! Kabari lagi ya kalau butuh pindah ke halaman lain.", suggestions: [] };
+    return { status: "chat", reply: "Sama-sama! Kabari lagi ya kalau butuh pindah ke halaman lain.", suggestions: [], terminalReply: true };
   }
   if (/^(bantuan|help|tolong|cara pakai)/.test(queryNorm)) {
-    return { status: "chat", reply: "Cukup ketik tujuan Anda. Contoh: pindah halaman ('nota dinas', 'tambah aset'), isi form langsung ('tambah daftar penyedia'), atau tanya data ('berapa total aset ti?').", suggestions: [] };
+    return { status: "chat", reply: "Cukup ketik tujuan Anda. Contoh: pindah halaman ('nota dinas', 'tambah aset'), isi form langsung ('tambah daftar penyedia'), atau tanya data ('berapa total aset ti?').", suggestions: [], terminalReply: true };
   }
   if (/^(oke|ok|siap|sip|mantap|bagus)$/.test(queryNorm)) {
-    return { status: "chat", reply: "Siap! Silakan ketik halaman berikutnya jika masih ada yang ingin dibuka.", suggestions: [] };
+    return { status: "chat", reply: "Siap! Silakan ketik halaman berikutnya jika masih ada yang ingin dibuka.", suggestions: [], terminalReply: true };
   }
   return null;
 }

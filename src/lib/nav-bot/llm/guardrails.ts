@@ -26,6 +26,11 @@ const PURE_MATH_PATTERN = /(\d+\s*[+\-*/×÷^=]\s*\d+)/;
 const GENERAL_OFFTOPIC_PATTERN =
   /\b(politik|pemilu|ibukota|resep|masak|cuaca|ramalan|zodiak|puisi|pantun|cerpen|lirik|chord|film|bola|skor|bitcoin|saham|translate|terjemahkan|coding|buatkan kode|python|javascript)\b/i;
 
+/** Sapaan/casual ringan (regex GREETING_OR_CASUAL_PATTERN). */
+export function isGreetingOrCasualQuery(query: string): boolean {
+  return GREETING_OR_CASUAL_PATTERN.test(query.trim());
+}
+
 export function isOffTopicForNavBot(query: string): boolean {
   const q = query.trim();
   if (!q) return true;

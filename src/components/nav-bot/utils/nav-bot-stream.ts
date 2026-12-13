@@ -13,6 +13,11 @@ export interface NavServerDecision {
   suggestions?: NavRouteItem[];
 }
 
+function getAuthHeaders(): Record<string, string> {
+  const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
 function isActionableDecision(payload: NavServerDecision): boolean {
   return Boolean(
     payload.action === "navigate" ||
@@ -35,16 +40,27 @@ export async function requestChatStream(
   history: NavHistoryMessage[] = []
 ) {
   try {
-    const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
-    const headers: Record<string, string> = { "Content-Type": "application/json" };
-    if (token) headers.Authorization = `Bearer ${token}`;
+    const headers: Record<string, string> = { "Content-Type": "application/json", ...getAuthHeaders() };
 
     const res = await fetch("/api/nav-bot", {
       method: "POST",
       headers,
       body: JSON.stringify({ query, role, messages: truncateNavHistory(history) }),
     });
-    if (!res.ok) throw new Error("API error");
+    if (!res.ok) {
+      // Permukaan pesan server untuk 401 (sesi berakhir) — jangan ditelan
+      // menjadi teks fallback generik yang menyesatkan.
+      if (res.status === 401) {
+        let reply = "Sesi Anda berakhir. Silakan login kembali untuk memakai Asisten Navigasi Aptika.";
+        try {
+          const parsed = (await res.clone().json()) as { reply?: unknown };
+          if (typeof parsed?.reply === "string" && parsed.reply.trim()) reply = parsed.reply;
+        } catch { /* pakai pesan default di atas */ }
+        onJsonReply(reply);
+        return;
+      }
+      throw new Error("API error");
+    }
 
     const contentType = res.headers.get("content-type") ?? "";
     if (contentType.includes("application/json")) {
@@ -87,7 +103,7 @@ export async function requestMatchedReply(
   try {
     const res = await fetch("/api/nav-bot", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...getAuthHeaders() },
       body: JSON.stringify({ query, role }),
     });
     if (!res.ok) return fallbackReply;

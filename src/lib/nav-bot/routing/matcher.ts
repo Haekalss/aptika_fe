@@ -1,4 +1,5 @@
 import { detectShortFormKey } from "../forms/form-handlers";
+import { isGreetingOrCasualQuery, isOffTopicForNavBot } from "../llm/guardrails";
 import {
   getNavRouteId,
   NAV_AUTO_NAVIGATE_MIN_SCORE,
@@ -42,14 +43,49 @@ export interface NavMatchResult {
   confidence?: number;
   /** Bila true, client harus menampilkan saran (tombol) dan tidak auto-navigate. */
   needsConfirmation?: boolean;
+  /**
+   * Balasan deterministik final (mis. smalltalk sapaan): jangan dieskalasi
+   * ke usulan navigasi LLM/semantik — tampilkan reply apa adanya.
+   */
+  terminalReply?: boolean;
 }
 
-/** Query berbentuk pertanyaan/permintaan data — dijawab chat, bukan navigasi. */
+/**
+ * Classifier pertanyaan tunggal (Fase 5): dipakai matcher, gerbang
+ * eskalasi suggestion, dan alert detector agar tidak ada definisi
+ * "pertanyaan" yang berbeda antar-layer. Kata tanya/bertanya termasuk —
+ * query seperti "aku hanya bertanya soal aset" adalah pertanyaan, bukan
+ * intent navigasi, meski tidak memuat kata "berapa".
+ */
 export function isQuestionLikeQuery(query: string): boolean {
   const queryNorm = normalizeText(query);
-  return /(\?|\b(ada berapa|berapa|apa itu|apa saja|menu apa|fitur apa|jelaskan|fungsi|kegunaan|tentang|gimana cara|cara pakai|list menu|tampilkan data|cari data|rekap|statistik|status data)\b)/i.test(
+  return /(\?|\b(ada berapa|berapa|apa itu|apa saja|menu apa|fitur apa|jelaskan|fungsi|kegunaan|tentang|gimana cara|cara pakai|list menu|tampilkan data|cari data|rekap|statistik|status data|bertanya|tanya)\b)/i.test(
     queryNorm
   );
+}
+
+const EXPLICIT_ACTION_PATTERN =
+  /\b(buka|membuka|pergi|arahkan|tambah|buat|create|add|input|isi|catat|daftarkan|bikin)\b/i;
+
+/**
+ * Gerbang tunggal eskalasi ke suggestion LLM/semantik (WS3).
+ * Hasil terminal, gibberish, off-topic, pertanyaan data, dan sapaan murni
+ * tidak boleh pernah dieskalasi menjadi usulan navigasi.
+ */
+export function canEscalateToSuggestion(
+  result: Pick<NavMatchResult, "terminalReply">,
+  query: string
+): boolean {
+  if (result.terminalReply) return false;
+  if (isGibberishOrAmbiguous(query)) return false;
+  if (isOffTopicForNavBot(query)) return false;
+  if (isQuestionLikeQuery(query)) return false;
+
+  const tokenCount = query.trim().split(/\s+/).filter(Boolean).length;
+  if (tokenCount <= 3 && isGreetingOrCasualQuery(query) && !EXPLICIT_ACTION_PATTERN.test(query)) {
+    return false;
+  }
+  return true;
 }
 
 export function matchNavigationIntent(query: string, role: UserRole): NavMatchResult {
@@ -64,14 +100,11 @@ export function matchNavigationIntent(query: string, role: UserRole): NavMatchRe
   const hasExplicitAction = /\b(buka|membuka|pergi|arahkan|tambah|buat|create|add|input|isi|catat|daftarkan|bikin)\b/i.test(
     queryNorm
   );
-  const isQuestionQuery =
-    /\?|\b(apa itu|apa saja|ada berapa|berapa|menu apa|fitur apa|jelaskan|fungsi|kegunaan|tentang|gimana cara|list menu|bertanya|tanya)\b/i.test(
-      queryNorm
-    ) && !hasExplicitAction;
+  const isQuestionQuery = isQuestionLikeQuery(queryNorm) && !hasExplicitAction;
 
   if (isQuestionQuery) return { status: "chat", suggestions: [] };
 
-  const smallTalk = matchSmallTalk(queryNorm, queryTokens.length);
+  const smallTalk = matchSmallTalk(queryNorm);
   if (smallTalk) return smallTalk;
 
   const dynamicMatch = matchDynamicRoute(queryNorm, role);
