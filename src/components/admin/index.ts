@@ -55,6 +55,9 @@ export * from "./users";
 // Matrix (molecules & organisms)
 export * from "./matrix";
 
+// Dashboard admin (molecules, organisms & hook)
+export * from "./dashboard";
+
 // Templates
 export {
   AdminOverviewTemplate,

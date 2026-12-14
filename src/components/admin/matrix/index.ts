@@ -12,3 +12,10 @@ export {
   type ServiceMatrixTableProps,
   type MatrixColumn,
 } from "./ServiceMatrixTable";
+export {
+  MATRIX_TABS,
+  MATRIX_TAB_COLUMNS,
+  extractMatrixError,
+  type MatrixTabType,
+} from "./matrixConfig";
+export { MatrixAccessNotice } from "./MatrixAccessNotice";
