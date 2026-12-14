@@ -17,6 +17,31 @@
   --sidebar-bg: #ffffff;
   --sidebar-text: #0b2146;
   --border-color: #e2e8f0;
+
+  /* shadcn/ui tokens — HSL channel values (tanpa `hsl()`) agar `hsl(var(--x))`
+     di Tailwind & komponen generated oleh CLI bekerja. Nilai adalah padanan
+     HSL dari palet APTIKA yang ada di planning. Variabel lama di atas
+     (--bg-primary, --border-color, dll.) sengaja tetap utuh. */
+  --background: 213 36% 95%;
+  --foreground: 222 47% 11%;
+  --card: 0 0% 100%;
+  --card-foreground: 222 47% 11%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 222 47% 11%;
+  --primary: 221 66% 31%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 210 40% 96%;
+  --secondary-foreground: 221 72% 19%;
+  --muted: 210 40% 98%;
+  --muted-foreground: 217 18% 39%;
+  --accent: 226 100% 97%;
+  --accent-foreground: 221 72% 19%;
+  --destructive: 0 84% 60%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 214 32% 91%;
+  --input: 214 32% 91%;
+  --ring: 221 66% 31%;
+  --radius: 0.75rem;
 }
 
 .dark {
@@ -31,6 +56,27 @@
   --sidebar-bg: #071733;
   --sidebar-text: #ffffff;
   --border-color: #1e2d4a;
+
+  /* shadcn/ui tokens — dark */
+  --background: 219 62% 7%;
+  --foreground: 210 40% 98%;
+  --card: 217 61% 13%;
+  --card-foreground: 210 40% 98%;
+  --popover: 217 61% 13%;
+  --popover-foreground: 210 40% 98%;
+  --primary: 221 83% 53%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 215 28% 17%;
+  --secondary-foreground: 210 40% 98%;
+  --muted: 218 39% 12%;
+  --muted-foreground: 215 20% 65%;
+  --accent: 226 50% 24%;
+  --accent-foreground: 210 40% 98%;
+  --destructive: 0 63% 31%;
+  --destructive-foreground: 210 40% 98%;
+  --border: 222 43% 21%;
+  --input: 222 43% 21%;
+  --ring: 221 83% 53%;
 }
 
 body {
