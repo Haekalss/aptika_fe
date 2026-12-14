@@ -12,51 +12,21 @@ import {
 } from "@/services/api";
 import { showToast } from "@/components/ui/Toast";
 import ConfirmModal from "@/components/ui/ConfirmModal";
-import Avatar from "@/components/ui/Avatar";
-import { CustomSelect, type SelectOption } from "@/components/ui/CustomSelect";
 import { SurfaceCard } from "@/components/atomic";
+import { CustomSelect, type SelectOption } from "@/components/ui/CustomSelect";
 import { useSessionIdentity } from "@/hooks/useSessionIdentity";
 import {
-  Plus,
-  Pencil,
-  Trash2,
-  Search,
-  Eye,
-  UserCog,
-  Wifi,
-  WifiOff,
-  RefreshCw,
-  Users,
-  X,
-  AlertCircle,
-} from "lucide-react";
-
-interface UserRecord {
-  id: number;
-  name: string;
-  email: string;
-  role: string;
-  position?: string;
-  phone?: string;
-  is_active: number;
-  bidang_id?: number;
-  bidang?: { id: number; name: string; code: string };
-}
-
-interface Bidang {
-  id: number;
-  name: string;
-  code: string;
-}
-
-interface ActiveSession {
-  token_id: number;
-  user_id: number;
-  user_name: string;
-  user_email: string;
-  last_used_at: string;
-  created_at: string;
-}
+  AdminPageHeader,
+  SessionsTable,
+  UsersTable,
+  UsersTableFooter,
+  UsersToolbar,
+  UsersTabs,
+  type AdminBidang as Bidang,
+  type AdminSession as ActiveSession,
+  type AdminUser as UserRecord,
+} from "@/components/admin";
+import { Plus, RefreshCw, X, AlertCircle, Eye } from "lucide-react";
 
 type TabType = "users" | "sessions";
 
@@ -142,6 +112,7 @@ export default function AdminUsersPage() {
   const [search, setSearch] = useState("");
   const [filterBidang, setFilterBidang] = useState("");
   const [filterRole, setFilterRole] = useState("");
+  const [usersPage, setUsersPage] = useState(1);
 
   // Modals
   const [showFormModal, setShowFormModal] = useState(false);
@@ -264,6 +235,14 @@ export default function AdminUsersPage() {
     });
   }, [users, search, filterBidang, filterRole]);
 
+  const pageSize = 9;
+  const totalUserPages = Math.max(1, Math.ceil(filteredUsers.length / pageSize));
+  const pagedUsers = useMemo(
+    () =>
+      filteredUsers.slice((usersPage - 1) * pageSize, usersPage * pageSize),
+    [filteredUsers, usersPage]
+  );
+
   const reloadUsers = () => {
     setLoading(true);
     setUsersError(null);
@@ -385,184 +364,64 @@ export default function AdminUsersPage() {
 
   return (
     <div className="space-y-5">
+      <AdminPageHeader
+        title="Manajemen Pengguna"
+        description={
+          isSuperAdmin
+            ? "Kelola akun pegawai, peran akses, dan sesi login aktif di seluruh unit kerja"
+            : "Kelola akun pegawai dan status akses di unit kerja Anda"
+        }
+        actionLabel="Tambah Pengguna"
+        onAction={openAddModal}
+        actionIcon={<Plus size={15} aria-hidden="true" />}
+      />
+
       <SurfaceCard
         as="section"
         aria-label="Manajemen Pengguna dan Sesi"
         className="border-[#DCE4F0] shadow-[0_6px_22px_rgba(14,36,84,0.06)]"
       >
-        {/* Row 1: Header + Primary CTA */}
-        <div className="px-4 sm:px-5 pt-4 pb-3 border-b border-[#F1F5F9] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="text-sm font-extrabold text-[#0E2454] tracking-tight">
-              Manajemen Pengguna
-            </h1>
-            <p className="text-[11px] font-medium text-[#526077] mt-0.5">
-              {isSuperAdmin
-                ? "Kelola akun pegawai, peran akses, dan sesi login aktif di seluruh unit kerja"
-                : "Kelola akun pegawai dan status akses di unit kerja Anda"}
-            </p>
-          </div>
+        <UsersTabs
+          activeTab={activeTab}
+          userCount={users.length}
+          isSuperAdmin={isSuperAdmin}
+          onSelect={(tab) => {
+            setActiveTab(tab);
+            if (tab === "sessions") setSessionsLoading(true);
+          }}
+        />
 
-          <button
-            type="button"
-            onClick={openAddModal}
-            className="inline-flex items-center justify-center gap-2 min-h-[40px] px-4 rounded-xl bg-[#0E2454] hover:bg-[#1B3B82] text-white text-xs font-bold transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B3B82]"
-          >
-            <Plus size={15} aria-hidden="true" />
-            <span>Tambah Pengguna</span>
-          </button>
-        </div>
-
-        {/* Row 2: Underline Tabs */}
-        <div
-          role="tablist"
-          aria-label="Kategori Manajemen Pengguna"
-          className="px-4 sm:px-5 bg-[#F8FAFC]/70 border-b border-[#DCE4F0] flex flex-wrap items-center gap-x-1 gap-y-1"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "users"}
-            onClick={() => setActiveTab("users")}
-            className={`relative min-h-[42px] px-3 py-2 text-xs font-bold inline-flex items-center gap-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1B3B82] ${
-              activeTab === "users"
-                ? "text-[#0E2454]"
-                : "text-[#526077] hover:text-[#0E2454]"
-            }`}
-          >
-            <Users
-              size={14}
-              aria-hidden="true"
-              className={
-                activeTab === "users" ? "text-[#1B3B82]" : "text-[#64748B]"
-              }
-            />
-            <span>Daftar Pengguna</span>
-            <span
-              className={`px-1.5 py-0.5 rounded-md text-[10px] font-extrabold tabular-nums ${
-                activeTab === "users"
-                  ? "bg-[#0E2454] text-white"
-                  : "bg-[#E2E8F0] text-[#334155]"
-              }`}
-            >
-              {users.length}
-            </span>
-            {activeTab === "users" && (
-              <span
-                aria-hidden="true"
-                className="absolute left-2 right-2 bottom-0 h-[2.5px] rounded-full bg-[#0E2454]"
-              />
-            )}
-          </button>
-
-          {isSuperAdmin && (
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "sessions"}
-              onClick={() => {
-                setActiveTab("sessions");
-                setSessionsLoading(true);
-              }}
-              className={`relative min-h-[42px] px-3 py-2 text-xs font-bold inline-flex items-center gap-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1B3B82] ${
-                activeTab === "sessions"
-                  ? "text-[#0E2454]"
-                  : "text-[#526077] hover:text-[#0E2454]"
-              }`}
-            >
-              <Wifi
-                size={14}
-                aria-hidden="true"
-                className={
-                  activeTab === "sessions" ? "text-[#1B3B82]" : "text-[#64748B]"
-                }
-              />
-              <span>Sesi Aktif</span>
-              {activeTab === "sessions" && (
-                <span
-                  aria-hidden="true"
-                  className="absolute left-2 right-2 bottom-0 h-[2.5px] rounded-full bg-[#0E2454]"
-                />
-              )}
-            </button>
-          )}
-        </div>
-
-        {/* TAB: USERS */}
-        {activeTab === "users" && (
+        {activeTab === "users" ? (
           <>
-            {/* Filter Toolbar */}
-            <div className="px-4 sm:px-5 py-3.5 border-b border-[#F1F5F9] flex flex-wrap items-center gap-2.5">
-              <div className="relative flex-1 min-w-[200px]">
-                <label htmlFor="admin-user-search" className="sr-only">
-                  Cari nama, email, atau jabatan pengguna
-                </label>
-                <Search
-                  size={14}
-                  aria-hidden="true"
-                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#526077]"
-                />
-                <input
-                  id="admin-user-search"
-                  type="search"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Cari nama, email, jabatan..."
-                  className="w-full h-9 pl-9 pr-8 rounded-xl bg-[#F8FAFC] border border-[#DCE4F0] text-xs font-medium text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:bg-white focus:border-[#1B3B82] focus:ring-2 focus:ring-[#1B3B82]/15 transition-colors"
-                />
-                {search && (
-                  <button
-                    type="button"
-                    onClick={() => setSearch("")}
-                    aria-label="Bersihkan pencarian"
-                    className="absolute right-2 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full hover:bg-[#E2E8F0] text-[#526077] flex items-center justify-center cursor-pointer"
-                  >
-                    <X size={12} aria-hidden="true" />
-                  </button>
-                )}
-              </div>
-
-              {bidangs.length > 0 && (
-                <div className="w-full sm:w-[210px]">
-                  <CustomSelect
-                    id="filter-bidang-select"
-                    value={filterBidang}
-                    options={bidangFilterOptions}
-                    onChange={setFilterBidang}
-                  />
-                </div>
-              )}
-
-              <div className="w-full sm:w-[150px]">
-                <CustomSelect
-                  id="filter-role-select"
-                  value={filterRole}
-                  options={ROLE_FILTER_OPTIONS}
-                  onChange={setFilterRole}
-                />
-              </div>
-
-              <button
-                type="button"
-                onClick={reloadUsers}
-                aria-label="Muat ulang daftar pengguna"
-                title="Muat ulang daftar pengguna"
-                className="w-9 h-9 rounded-xl bg-[#F8FAFC] hover:bg-[#EEF3FA] border border-[#DCE4F0] text-[#0E2454] flex items-center justify-center cursor-pointer transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B3B82]"
-              >
-                <RefreshCw
-                  size={14}
-                  aria-hidden="true"
-                  className={loading ? "animate-spin" : ""}
-                />
-              </button>
-            </div>
+            <UsersToolbar
+              search={search}
+              onSearchChange={(value) => {
+                setSearch(value);
+                setUsersPage(1);
+              }}
+              bidangOptions={bidangFilterOptions}
+              showBidangFilter={bidangs.length > 0}
+              filterBidang={filterBidang}
+              onFilterBidangChange={(value) => {
+                setFilterBidang(value);
+                setUsersPage(1);
+              }}
+              roleOptions={ROLE_FILTER_OPTIONS}
+              filterRole={filterRole}
+              onFilterRoleChange={(value) => {
+                setFilterRole(value);
+                setUsersPage(1);
+              }}
+              onRefresh={reloadUsers}
+              loading={loading}
+            />
 
             {usersError ? (
               <div className="px-5 py-12 text-center space-y-3">
                 <AlertCircle
                   size={24}
                   aria-hidden="true"
-                  className="text-[#B91C1C] mx-auto"
+                  className="mx-auto text-[#B91C1C]"
                 />
                 <p className="text-xs font-semibold text-[#991B1B]">
                   {usersError}
@@ -578,311 +437,34 @@ export default function AdminUsersPage() {
               </div>
             ) : (
               <>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-xs">
-                    <thead>
-                      <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-[#526077] text-left">
-                        <th className="px-5 py-3 font-bold uppercase tracking-wider text-[11px]">
-                          Pengguna
-                        </th>
-                        <th className="px-5 py-3 font-bold uppercase tracking-wider text-[11px]">
-                          Bidang
-                        </th>
-                        <th className="px-5 py-3 font-bold uppercase tracking-wider text-[11px]">
-                          Jabatan
-                        </th>
-                        <th className="px-5 py-3 font-bold uppercase tracking-wider text-[11px]">
-                          Role
-                        </th>
-                        <th className="px-5 py-3 font-bold uppercase tracking-wider text-[11px]">
-                          Status
-                        </th>
-                        <th className="px-5 py-3 font-bold uppercase tracking-wider text-[11px] text-right">
-                          Aksi
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#F1F5F9]">
-                      {loading ? (
-                        Array.from({ length: 5 }).map((_, i) => (
-                          <tr key={i}>
-                            <td colSpan={6} className="px-5 py-3.5">
-                              <div className="h-6 rounded-lg bg-[#F1F5F9] animate-pulse" />
-                            </td>
-                          </tr>
-                        ))
-                      ) : filteredUsers.length === 0 ? (
-                        <tr>
-                          <td
-                            colSpan={6}
-                            className="px-5 py-14 text-center text-[#526077]"
-                          >
-                            <p className="text-sm font-bold text-[#0E2454]">
-                              Tidak ada pengguna ditemukan
-                            </p>
-                            <p className="text-xs text-[#526077] mt-1">
-                              Ubah kata kunci pencarian atau filter untuk
-                              melihat akun lain.
-                            </p>
-                          </td>
-                        </tr>
-                      ) : (
-                        filteredUsers.map((u) => (
-                          <tr
-                            key={u.id}
-                            className="hover:bg-[#F8FAFC] transition-colors"
-                          >
-                            <td className="px-5 py-3.5">
-                              <div className="flex items-center gap-3">
-                                <Avatar name={u.name} size="sm" />
-                                <div className="min-w-0">
-                                  <p className="font-bold text-[#0F172A] truncate">
-                                    {u.name}
-                                  </p>
-                                  <p className="text-[#526077] text-[11px] truncate">
-                                    {u.email}
-                                  </p>
-                                </div>
-                              </div>
-                            </td>
-                            <td className="px-5 py-3.5 whitespace-nowrap">
-                              {u.bidang ? (
-                                <span className="inline-flex px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-[#EEF3FA] text-[#0E2454] border border-[#CBD5E1]">
-                                  {u.bidang.code}
-                                </span>
-                              ) : (
-                                <span className="text-[#64748B]">-</span>
-                              )}
-                            </td>
-                            <td className="px-5 py-3.5 text-[#334155] font-medium">
-                              {u.position || "-"}
-                            </td>
-                            <td className="px-5 py-3.5 whitespace-nowrap">
-                              <span
-                                className={`inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase border ${
-                                  u.role === "admin"
-                                    ? "bg-[#EEF3FA] text-[#0E2454] border-[#CBD5E1]"
-                                    : "bg-[#F1F5F9] text-[#475569] border-[#CBD5E1]"
-                                }`}
-                              >
-                                {u.role}
-                              </span>
-                            </td>
-                            <td className="px-5 py-3.5 whitespace-nowrap">
-                              <span
-                                className={`inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
-                                  u.is_active
-                                    ? "bg-[#E7F6EE] text-[#006B37] border-[#BBF7D0]"
-                                    : "bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]"
-                                }`}
-                              >
-                                {u.is_active ? "Aktif" : "Nonaktif"}
-                              </span>
-                            </td>
-                            <td className="px-5 py-3.5 whitespace-nowrap">
-                              <div className="flex items-center justify-end gap-1.5">
-                                <button
-                                  type="button"
-                                  onClick={() => openEditModal(u)}
-                                  aria-label={`Edit ${u.name}`}
-                                  title="Edit pengguna"
-                                  className="w-8 h-8 rounded-lg text-[#526077] hover:text-[#0E2454] hover:bg-[#EEF3FA] flex items-center justify-center transition-colors cursor-pointer"
-                                >
-                                  <Pencil size={14} aria-hidden="true" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => setDeleteTarget(u)}
-                                  aria-label={`Hapus ${u.name}`}
-                                  title="Hapus pengguna"
-                                  className="w-8 h-8 rounded-lg text-[#526077] hover:text-[#B91C1C] hover:bg-[#FEF2F2] flex items-center justify-center transition-colors cursor-pointer"
-                                >
-                                  <Trash2 size={14} aria-hidden="true" />
-                                </button>
-                                {isSuperAdmin && (
-                                  <button
-                                    type="button"
-                                    onClick={() => setImpersonateTarget(u)}
-                                    aria-label={`Masuk sebagai ${u.name}`}
-                                    title="Impersonate"
-                                    className="w-8 h-8 rounded-lg text-[#526077] hover:text-[#075985] hover:bg-[#E0F2FE] flex items-center justify-center transition-colors cursor-pointer"
-                                  >
-                                    <UserCog size={14} aria-hidden="true" />
-                                  </button>
-                                )}
-                              </div>
-                            </td>
-                          </tr>
-                        ))
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-
-                <div className="px-5 py-3.5 border-t border-[#E2E8F0] bg-[#F8FAFC]/60 flex items-center justify-between">
-                  <p className="text-xs font-medium text-[#526077] tabular-nums">
-                    Menampilkan{" "}
-                    <strong className="text-[#0E2454]">
-                      {filteredUsers.length}
-                    </strong>{" "}
-                    dari{" "}
-                    <strong className="text-[#0E2454]">{users.length}</strong>{" "}
-                    pengguna
-                  </p>
-                </div>
+                <UsersTable
+                  users={pagedUsers}
+                  loading={loading}
+                  isSuperAdmin={isSuperAdmin}
+                  onEdit={openEditModal}
+                  onDelete={setDeleteTarget}
+                  onImpersonate={setImpersonateTarget}
+                />
+                <UsersTableFooter
+                  currentPage={usersPage}
+                  totalPages={totalUserPages}
+                  visibleCount={pageSize}
+                  totalCount={filteredUsers.length}
+                  onPageChange={setUsersPage}
+                />
               </>
             )}
           </>
-        )}
-
-        {/* TAB: ACTIVE SESSIONS */}
-        {activeTab === "sessions" && isSuperAdmin && (
-          <>
-            <div className="px-4 sm:px-5 py-3.5 border-b border-[#F1F5F9] flex items-center justify-between gap-3">
-              <p className="text-xs font-medium text-[#526077]">
-                Daftar token Sanctum aktif untuk seluruh pengguna yang sedang
-                masuk.
-              </p>
-              <button
-                type="button"
-                onClick={reloadSessions}
-                aria-label="Muat ulang sesi aktif"
-                title="Muat ulang sesi aktif"
-                className="w-9 h-9 rounded-xl bg-[#F8FAFC] hover:bg-[#EEF3FA] border border-[#DCE4F0] text-[#0E2454] flex items-center justify-center cursor-pointer transition-colors shrink-0"
-              >
-                <RefreshCw
-                  size={14}
-                  aria-hidden="true"
-                  className={sessionsLoading ? "animate-spin" : ""}
-                />
-              </button>
-            </div>
-
-            {sessionsError ? (
-              <div className="px-5 py-12 text-center space-y-3">
-                <AlertCircle
-                  size={24}
-                  aria-hidden="true"
-                  className="text-[#B91C1C] mx-auto"
-                />
-                <p className="text-xs font-semibold text-[#991B1B]">
-                  {sessionsError}
-                </p>
-                <button
-                  type="button"
-                  onClick={reloadSessions}
-                  className="inline-flex items-center gap-1.5 min-h-[38px] px-4 rounded-xl bg-[#0E2454] hover:bg-[#1B3B82] text-white text-xs font-bold cursor-pointer transition-colors"
-                >
-                  <RefreshCw size={13} aria-hidden="true" />
-                  <span>Muat Ulang</span>
-                </button>
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs">
-                  <thead>
-                    <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-[#526077] text-left">
-                      <th className="px-5 py-3 font-bold uppercase tracking-wider text-[11px]">
-                        Pengguna
-                      </th>
-                      <th className="px-5 py-3 font-bold uppercase tracking-wider text-[11px]">
-                        Email
-                      </th>
-                      <th className="px-5 py-3 font-bold uppercase tracking-wider text-[11px]">
-                        Terakhir Aktif
-                      </th>
-                      <th className="px-5 py-3 font-bold uppercase tracking-wider text-[11px]">
-                        Login Pada
-                      </th>
-                      <th className="px-5 py-3 font-bold uppercase tracking-wider text-[11px] text-right">
-                        Aksi
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#F1F5F9]">
-                    {sessionsLoading ? (
-                      Array.from({ length: 4 }).map((_, i) => (
-                        <tr key={i}>
-                          <td colSpan={5} className="px-5 py-3.5">
-                            <div className="h-5 rounded-lg bg-[#F1F5F9] animate-pulse" />
-                          </td>
-                        </tr>
-                      ))
-                    ) : sessions.length === 0 ? (
-                      <tr>
-                        <td
-                          colSpan={5}
-                          className="px-5 py-14 text-center text-[#526077]"
-                        >
-                          <WifiOff
-                            size={24}
-                            aria-hidden="true"
-                            className="mx-auto mb-2 text-[#94A3B8]"
-                          />
-                          <p className="text-sm font-bold text-[#0E2454]">
-                            Tidak ada sesi aktif saat ini
-                          </p>
-                        </td>
-                      </tr>
-                    ) : (
-                      sessions.map((s) => (
-                        <tr
-                          key={s.token_id}
-                          className="hover:bg-[#F8FAFC] transition-colors"
-                        >
-                          <td className="px-5 py-3.5">
-                            <div className="flex items-center gap-2">
-                              <Wifi
-                                size={13}
-                                aria-hidden="true"
-                                className="text-[#006B37] shrink-0"
-                              />
-                              <span className="font-bold text-[#0F172A]">
-                                {s.user_name}
-                              </span>
-                            </div>
-                          </td>
-                          <td className="px-5 py-3.5 text-[#526077]">
-                            {s.user_email}
-                          </td>
-                          <td className="px-5 py-3.5 text-[#526077] tabular-nums">
-                            {s.last_used_at
-                              ? new Date(s.last_used_at).toLocaleString(
-                                  "id-ID",
-                                  {
-                                    dateStyle: "short",
-                                    timeStyle: "short",
-                                  }
-                                )
-                              : "-"}
-                          </td>
-                          <td className="px-5 py-3.5 text-[#526077] tabular-nums">
-                            {new Date(s.created_at).toLocaleString("id-ID", {
-                              dateStyle: "short",
-                              timeStyle: "short",
-                            })}
-                          </td>
-                          <td className="px-5 py-3.5 text-right">
-                            <button
-                              type="button"
-                              onClick={() => setForceLogoutId(s.token_id)}
-                              className="inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-lg text-[11px] font-bold bg-[#FEF2F2] text-[#B91C1C] border border-[#FECACA] hover:bg-[#FEE2E2] transition-colors cursor-pointer"
-                            >
-                              <WifiOff size={12} aria-hidden="true" />
-                              <span>Force Logout</span>
-                            </button>
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </>
+        ) : (
+          <SessionsTable
+            sessions={sessions}
+            loading={sessionsLoading}
+            error={sessionsError}
+            onRefresh={reloadSessions}
+            onForceLogout={setForceLogoutId}
+          />
         )}
       </SurfaceCard>
-
       {/* Modal: Form Add/Edit Pengguna */}
       {showFormModal && (
         <div
@@ -899,7 +481,7 @@ export default function AdminUsersPage() {
             <div className="px-6 py-4 bg-[#0E2454] text-white flex items-center justify-between">
               <h2
                 id="user-form-modal-title"
-                className="text-sm font-extrabold"
+                className="text-sm font-extrabold text-white"
               >
                 {editingUser ? "Edit Pengguna" : "Tambah Pengguna Baru"}
               </h2>
@@ -1062,7 +644,7 @@ export default function AdminUsersPage() {
               <div>
                 <h2
                   id="impersonate-modal-title"
-                  className="text-sm font-extrabold"
+                  className="text-sm font-extrabold text-white"
                 >
                   Mulai Impersonasi
                 </h2>

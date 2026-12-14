@@ -17,7 +17,13 @@ import {
 } from "@/components/dashboard/dashboardFeedService";
 import { DashboardTopBar } from "@/components/dashboard/DashboardTopBar";
 import { DashboardWorkbench } from "@/components/dashboard/DashboardWorkbench";
-import { DashboardTrendCard } from "@/components/dashboard/DashboardTrendCard";
+import { DashboardHero } from "@/components/dashboard/DashboardHero";
+import { DashboardKpiGrid } from "@/components/dashboard/DashboardKpiGrid";
+import { DashboardActivityPanel } from "@/components/dashboard/DashboardActivityPanel";
+import { DashboardTrendPanel } from "@/components/dashboard/DashboardTrendPanel";
+import { DashboardQuickAccessPanel } from "@/components/dashboard/DashboardQuickAccessPanel";
+import { DashboardOverviewTemplate } from "@/components/dashboard/DashboardOverviewTemplate";
+import { buildDashboardKpis } from "@/components/dashboard/dashboardKpiViewModel";
 import { usePersistentShell } from "@/components/layout/PersistentAppShell";
 
 function filterDashboardCards(
@@ -69,6 +75,7 @@ export default function Homepage() {
     isSuperAdmin,
     isAdmin,
     fullName,
+    firstName,
     roleLabel,
     unitName,
     avatarUrl,
@@ -99,6 +106,8 @@ export default function Homepage() {
   const [feedLoading, setFeedLoading] = useState(true);
   const [feedLoadedOnce, setFeedLoadedOnce] = useState(false);
   const [feedError, setFeedError] = useState<string | null>(null);
+  const [heroQuery, setHeroQuery] = useState("");
+  const [showWorkbench, setShowWorkbench] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -190,6 +199,25 @@ export default function Homepage() {
 
   const isInitialLoading = feedLoading && !feedLoadedOnce;
 
+  const kpiCards = useMemo(
+    () => buildDashboardKpis(counts, weeklySeries),
+    [counts, weeklySeries]
+  );
+
+  const recentItems = useMemo(() => {
+    const seen = new Set<string>();
+    return Object.values(itemsByDomain)
+      .flat()
+      .filter((item) => {
+        const key = `${item.href}|${item.title}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      })
+      .sort((a, b) => b.timestamp - a.timestamp)
+      .slice(0, 5);
+  }, [itemsByDomain]);
+
   return (
     <div className="flex-1 min-w-0 flex flex-col bg-[#0E2454]">
       <DashboardTopBar
@@ -225,18 +253,74 @@ export default function Homepage() {
             </div>
           )}
 
-          <DashboardWorkbench
-            itemsByDomain={itemsByDomain}
-            counts={counts}
-            loading={isInitialLoading}
-            error={feedError}
-            onRetry={() => setRefreshKey((k) => k + 1)}
-            onNavigate={(path) => router.push(path)}
-          />
+          {feedError && (
+            <div
+              role="alert"
+              className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-xs font-semibold text-[#B91C1C]"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <span>{feedError}</span>
+                <button
+                  type="button"
+                  onClick={() => setRefreshKey((k) => k + 1)}
+                  className="min-h-[32px] rounded-lg bg-[#B91C1C] px-3 font-bold text-white transition-colors hover:bg-[#991B1B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B91C1C] focus-visible:ring-offset-2"
+                >
+                  Coba Muat Ulang
+                </button>
+              </div>
+            </div>
+          )}
 
-          <DashboardTrendCard
-            weeklySeries={weeklySeries}
-            loading={isInitialLoading}
+          <DashboardOverviewTemplate
+            hero={
+              <DashboardHero
+                name={firstName || "Staf Aptika"}
+                cards={allAllowedCards}
+                query={heroQuery}
+                onQueryChange={setHeroQuery}
+                onNavigate={(path) => router.push(path)}
+              />
+            }
+            kpis={
+              <DashboardKpiGrid
+                cards={kpiCards}
+                loading={isInitialLoading}
+                onNavigate={(path) => router.push(path)}
+              />
+            }
+            activity={
+              <DashboardActivityPanel
+                items={recentItems}
+                loading={isInitialLoading}
+                onNavigate={(path) => router.push(path)}
+                showAllLabel={showWorkbench ? "Tutup Detail" : "Lihat Semua"}
+                onShowAll={() => setShowWorkbench((open) => !open)}
+              />
+            }
+            trend={
+              <DashboardTrendPanel
+                series={weeklySeries}
+                loading={isInitialLoading}
+              />
+            }
+            quickAccess={
+              <DashboardQuickAccessPanel
+                cards={allAllowedCards}
+                onNavigate={(path) => router.push(path)}
+              />
+            }
+            extra={
+              showWorkbench ? (
+                <DashboardWorkbench
+                  itemsByDomain={itemsByDomain}
+                  counts={counts}
+                  loading={isInitialLoading}
+                  error={feedError}
+                  onRetry={() => setRefreshKey((k) => k + 1)}
+                  onNavigate={(path) => router.push(path)}
+                />
+              ) : null
+            }
           />
         </main>
       </div>

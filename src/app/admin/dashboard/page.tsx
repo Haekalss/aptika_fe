@@ -1,13 +1,10 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
-  Users,
-  UserCheck,
-  UserX,
   ShieldCheck,
-  ToggleRight,
   Search,
   ChevronLeft,
   ChevronRight,
@@ -24,41 +21,21 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { SurfaceCard } from "@/components/atomic";
+import {
+  AdminActivityPanel,
+  AdminHero,
+  AdminKpiGrid,
+  AdminOverviewTemplate,
+  AdminQuickAccessPanel,
+  AdminTrendPanel,
+  buildAdminKpis,
+  resolveAdminQuickAccessItems,
+  type AdminAuditEntry,
+  type AdminStats,
+} from "@/components/admin";
 import { CustomSelect, type SelectOption } from "@/components/ui/CustomSelect";
 import { api } from "@/services/api";
 import { useSessionIdentity } from "@/hooks/useSessionIdentity";
-
-interface BidangStat {
-  bidang_id: number;
-  bidang_name: string;
-  bidang_code: string;
-  total: number;
-  active: number;
-  inactive: number;
-  admins: number;
-}
-
-interface Stats {
-  total_users: number;
-  active_users: number;
-  inactive_users: number;
-  admin_count: number;
-  active_services: number;
-  total_services: number;
-  is_super_admin: boolean;
-  per_bidang?: BidangStat[];
-}
-
-interface AuditEntry {
-  id: number;
-  action: string;
-  description: string;
-  ip_address: string;
-  created_at: string;
-  old_values: Record<string, unknown> | null;
-  new_values: Record<string, unknown> | null;
-  causer: { id: number; name: string; email: string } | null;
-}
 
 type AdminWorkbenchTab = "audit" | "bidang";
 
@@ -83,56 +60,20 @@ const ACTION_OPTIONS: SelectOption[] = [
   { value: "force_logout", label: "FORCE LOGOUT" },
 ];
 
-function MetricCard({
-  icon: Icon,
-  label,
-  value,
-  hint,
-  iconBg,
-  iconColor,
-}: {
-  icon: React.ElementType;
-  label: string;
-  value: number | string;
-  hint?: string;
-  iconBg: string;
-  iconColor: string;
-}) {
-  return (
-    <SurfaceCard className="border-[#DCE4F0] shadow-[0_4px_16px_rgba(14,36,84,0.04)] p-4 flex items-start justify-between gap-3">
-      <div className="min-w-0">
-        <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#526077] truncate">
-          {label}
-        </p>
-        <p className="mt-1.5 text-2xl font-extrabold text-[#0E2454] tabular-nums tracking-tight leading-none">
-          {value}
-        </p>
-        {hint && (
-          <p className="mt-1.5 text-[11px] font-medium text-[#526077] truncate">
-            {hint}
-          </p>
-        )}
-      </div>
-      <span
-        className={`w-10 h-10 rounded-xl ${iconBg} ${iconColor} flex items-center justify-center shrink-0`}
-      >
-        <Icon size={18} aria-hidden="true" />
-      </span>
-    </SurfaceCard>
-  );
-}
-
 export default function AdminDashboardPage() {
-  const { isSuperAdmin } = useSessionIdentity({ autoFetch: false });
+  const router = useRouter();
+  const { isSuperAdmin, fullName, hasServicePermission } = useSessionIdentity({
+    autoFetch: false,
+  });
 
-  const [stats, setStats] = useState<Stats | null>(null);
+  const [stats, setStats] = useState<AdminStats | null>(null);
   const [statsLoading, setStatsLoading] = useState(true);
   const [statsError, setStatsError] = useState<string | null>(null);
   const [statsRefreshKey, setStatsRefreshKey] = useState(0);
 
   const [activeTab, setActiveTab] = useState<AdminWorkbenchTab>("audit");
 
-  const [logs, setLogs] = useState<AuditEntry[]>([]);
+  const [logs, setLogs] = useState<AdminAuditEntry[]>([]);
   const [logsLoading, setLogsLoading] = useState(true);
   const [logsError, setLogsError] = useState<string | null>(null);
   const [logsRefreshKey, setLogsRefreshKey] = useState(0);
@@ -140,7 +81,9 @@ export default function AdminDashboardPage() {
   const [actionFilter, setActionFilter] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [lastPage, setLastPage] = useState(1);
-  const [selectedLog, setSelectedLog] = useState<AuditEntry | null>(null);
+  const [selectedLog, setSelectedLog] = useState<AdminAuditEntry | null>(null);
+  const [heroQuery, setHeroQuery] = useState("");
+  const [showWorkbench, setShowWorkbench] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -221,94 +164,78 @@ export default function AdminDashboardPage() {
 
   const perBidangList = stats?.per_bidang ?? [];
 
-  return (
-    <div className="space-y-5">
-      {/* KPI Metric Strip */}
-      {statsLoading ? (
-        <div
-          className={`grid grid-cols-2 gap-4 ${
-            isSuperAdmin ? "sm:grid-cols-3 lg:grid-cols-5" : "lg:grid-cols-4"
-          }`}
-        >
-          {Array.from({ length: isSuperAdmin ? 5 : 4 }).map((_, idx) => (
-            <div
-              key={idx}
-              className="h-[100px] rounded-2xl bg-white border border-[#DCE4F0] animate-pulse"
-            />
-          ))}
-        </div>
-      ) : statsError ? (
-        <SurfaceCard className="border-[#FECACA] bg-[#FEF2F2] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <AlertCircle
-              size={18}
-              aria-hidden="true"
-              className="text-[#B91C1C] shrink-0"
-            />
-            <p className="text-xs font-semibold text-[#991B1B]">{statsError}</p>
-          </div>
-          <button
-            type="button"
-            onClick={handleRefreshStats}
-            className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-xl bg-white border border-[#FECACA] text-[#991B1B] hover:bg-[#FEE2E2] text-xs font-bold cursor-pointer shrink-0 transition-colors"
-          >
-            <RefreshCw size={13} aria-hidden="true" />
-            <span>Coba Lagi</span>
-          </button>
-        </SurfaceCard>
-      ) : stats ? (
-        <div
-          className={`grid grid-cols-2 gap-4 ${
-            isSuperAdmin ? "sm:grid-cols-3 lg:grid-cols-5" : "lg:grid-cols-4"
-          }`}
-        >
-          <MetricCard
-            icon={Users}
-            label="Total Pengguna"
-            value={stats.total_users}
-            hint="Seluruh akun terdaftar"
-            iconBg="bg-[#EEF3FA]"
-            iconColor="text-[#1B3B82]"
-          />
-          <MetricCard
-            icon={UserCheck}
-            label="Pengguna Aktif"
-            value={stats.active_users}
-            hint="Dapat mengakses sistem"
-            iconBg="bg-[#E7F6EE]"
-            iconColor="text-[#006B37]"
-          />
-          <MetricCard
-            icon={UserX}
-            label="Pengguna Nonaktif"
-            value={stats.inactive_users}
-            hint="Akses dinonaktifkan"
-            iconBg="bg-[#FEF2F2]"
-            iconColor="text-[#B91C1C]"
-          />
-          <MetricCard
-            icon={ShieldCheck}
-            label="Total Admin"
-            value={stats.admin_count}
-            hint="Pengelola unit kerja"
-            iconBg="bg-[#EEF3FA]"
-            iconColor="text-[#0E2454]"
-          />
-          {isSuperAdmin && (
-            <MetricCard
-              icon={ToggleRight}
-              label="Layanan Aktif"
-              value={`${stats.active_services}/${stats.total_services}`}
-              hint="Modul lintas bidang"
-              iconBg="bg-[#E7F6EE]"
-              iconColor="text-[#006B37]"
-            />
-          )}
-        </div>
-      ) : null}
+  const kpiCards = useMemo(
+    () => (stats ? buildAdminKpis(stats, isSuperAdmin) : []),
+    [stats, isSuperAdmin]
+  );
 
-      {/* Super Admin Workbench: Audit Trail Log + Statistik Per Bidang */}
-      {isSuperAdmin ? (
+  const quickItems = useMemo(
+    () => resolveAdminQuickAccessItems({ isSuperAdmin, hasServicePermission }),
+    [isSuperAdmin, hasServicePermission]
+  );
+
+  return (
+    <>
+      <AdminOverviewTemplate
+        hero={
+          <AdminHero
+            name={fullName || "Admin Aptika"}
+            items={quickItems}
+            query={heroQuery}
+            onQueryChange={setHeroQuery}
+            onNavigate={(path) => router.push(path)}
+          />
+        }
+        kpis={
+          <AdminKpiGrid
+            cards={kpiCards}
+            loading={statsLoading}
+            onNavigate={(path) => router.push(path)}
+          />
+        }
+        activity={
+          <AdminActivityPanel
+            logs={logs}
+            loading={logsLoading}
+            onNavigate={(path) => router.push(path)}
+            showAllLabel={showWorkbench ? "Tutup Detail" : "Lihat Semua"}
+            onShowAll={() => setShowWorkbench((open) => !open)}
+          />
+        }
+        trend={<AdminTrendPanel logs={logs} loading={logsLoading} />}
+        quickAccess={
+          <AdminQuickAccessPanel
+            items={quickItems}
+            onNavigate={(path) => router.push(path)}
+          />
+        }
+        extra={
+          <>
+            {statsError && (
+              <SurfaceCard className="border-[#FECACA] bg-[#FEF2F2] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <AlertCircle
+                    size={18}
+                    aria-hidden="true"
+                    className="text-[#B91C1C] shrink-0"
+                  />
+                  <p className="text-xs font-semibold text-[#991B1B]">
+                    {statsError}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleRefreshStats}
+                  className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-xl bg-white border border-[#FECACA] text-[#991B1B] hover:bg-[#FEE2E2] text-xs font-bold cursor-pointer shrink-0 transition-colors"
+                >
+                  <RefreshCw size={13} aria-hidden="true" />
+                  <span>Coba Lagi</span>
+                </button>
+              </SurfaceCard>
+            )}
+
+            {showWorkbench || !isSuperAdmin
+              ? isSuperAdmin ? (
         <SurfaceCard
           as="section"
           aria-label="Pengawasan Sistem Administrator"
@@ -755,8 +682,11 @@ export default function AdminDashboardPage() {
             <ArrowRight size={14} aria-hidden="true" />
           </Link>
         </SurfaceCard>
-      )}
-
+              )
+              : null}
+          </>
+        }
+      />
       {/* Detail Audit Log Modal */}
       {selectedLog && (
         <div
@@ -779,7 +709,7 @@ export default function AdminDashboardPage() {
                 <div className="min-w-0">
                   <h2
                     id="audit-log-modal-title"
-                    className="text-sm font-extrabold truncate"
+                    className="text-sm font-extrabold truncate text-white"
                   >
                     Detail Log #{selectedLog.id}
                   </h2>
@@ -941,6 +871,6 @@ export default function AdminDashboardPage() {
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 }

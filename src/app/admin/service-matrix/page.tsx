@@ -9,28 +9,16 @@ import { useSessionIdentity } from "@/hooks/useSessionIdentity";
 import {
   ShieldAlert,
   RefreshCw,
-  CheckCircle2,
-  XCircle,
   FileText,
   Layers,
   LayoutGrid,
-  AlertCircle,
 } from "lucide-react";
-
-interface ServiceItem {
-  service_id: number;
-  parent_id?: number | null;
-  code: string;
-  name: string;
-  is_enabled: boolean;
-}
-
-interface BidangMatrix {
-  bidang_id: number;
-  bidang_code: string;
-  bidang_name: string;
-  services: ServiceItem[];
-}
+import {
+  AdminPageHeader,
+  ServiceMatrixTable,
+  ServiceMatrixTabs,
+  type AdminBidangMatrix,
+} from "@/components/admin";
 
 type TabType = "MAIN" | "SURAT" | "IKI";
 
@@ -87,7 +75,7 @@ export default function AdminServiceMatrixPage() {
   const { isSuperAdmin } = useSessionIdentity({ autoFetch: false });
   const { fetchProfile } = useAuthStore();
 
-  const [matrix, setMatrix] = useState<BidangMatrix[]>([]);
+  const [matrix, setMatrix] = useState<AdminBidangMatrix[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -199,204 +187,39 @@ export default function AdminServiceMatrixPage() {
 
   return (
     <div className="space-y-5">
+      <AdminPageHeader
+        title="Konfigurasi Matriks Layanan Bidang"
+        description="Atur hak akses modul dan sub-layanan untuk seluruh unit kerja Diskominfo Provinsi Jawa Barat"
+        actionLabel="Muat Ulang"
+        onAction={reloadMatrix}
+        actionIcon={
+          <RefreshCw
+            aria-hidden="true"
+            className={loading ? "size-4 animate-spin" : "size-4"}
+          />
+        }
+        actionLoading={loading}
+      />
+
       <SurfaceCard
         as="section"
         aria-label="Matriks Layanan Bidang"
         className="border-[#DCE4F0] shadow-[0_6px_22px_rgba(14,36,84,0.06)]"
       >
-        {/* Row 1: Header + Refresh */}
-        <div className="px-4 sm:px-5 pt-4 pb-3 border-b border-[#F1F5F9] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="text-sm font-extrabold text-[#0E2454] tracking-tight">
-              Konfigurasi Matriks Layanan Bidang
-            </h1>
-            <p className="text-[11px] font-medium text-[#526077] mt-0.5">
-              Atur hak akses modul dan sub-layanan untuk seluruh unit kerja
-              Diskominfo Provinsi Jawa Barat
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={reloadMatrix}
-            disabled={loading}
-            className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-[#F8FAFC] hover:bg-[#EEF3FA] border border-[#DCE4F0] text-[#0E2454] text-xs font-bold cursor-pointer transition-colors disabled:opacity-50 w-fit"
-          >
-            <RefreshCw
-              size={13}
-              aria-hidden="true"
-              className={loading ? "animate-spin" : ""}
-            />
-            <span>Muat Ulang</span>
-          </button>
-        </div>
-
-        {/* Row 2: Underline Tabs */}
-        <div
-          role="tablist"
-          aria-label="Kategori Layanan"
-          className="px-4 sm:px-5 bg-[#F8FAFC]/70 border-b border-[#DCE4F0] flex flex-wrap items-center gap-x-1 gap-y-1"
-        >
-          {MATRIX_TABS.map(({ key, label, Icon }) => {
-            const isActive = activeTab === key;
-            return (
-              <button
-                key={key}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                onClick={() => setActiveTab(key)}
-                className={`relative min-h-[42px] px-3 py-2 text-xs font-bold inline-flex items-center gap-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1B3B82] ${
-                  isActive
-                    ? "text-[#0E2454]"
-                    : "text-[#526077] hover:text-[#0E2454]"
-                }`}
-              >
-                <Icon
-                  size={14}
-                  aria-hidden="true"
-                  className={isActive ? "text-[#1B3B82]" : "text-[#64748B]"}
-                />
-                <span>{label}</span>
-                {isActive && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute left-2 right-2 bottom-0 h-[2.5px] rounded-full bg-[#0E2454]"
-                  />
-                )}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Matrix Table */}
-        {error ? (
-          <div className="px-5 py-12 text-center space-y-3">
-            <AlertCircle
-              size={24}
-              aria-hidden="true"
-              className="text-[#B91C1C] mx-auto"
-            />
-            <p className="text-xs font-semibold text-[#991B1B]">{error}</p>
-            <button
-              type="button"
-              onClick={reloadMatrix}
-              className="inline-flex items-center gap-1.5 min-h-[38px] px-4 rounded-xl bg-[#0E2454] hover:bg-[#1B3B82] text-white text-xs font-bold cursor-pointer transition-colors"
-            >
-              <RefreshCw size={13} aria-hidden="true" />
-              <span>Coba Lagi</span>
-            </button>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-[#526077]">
-                  <th className="py-3.5 px-5 font-bold uppercase tracking-wider text-[11px] min-w-[220px]">
-                    Bidang / Unit Kerja
-                  </th>
-                  {columns.map((col) => (
-                    <th
-                      key={col.code}
-                      className="py-3.5 px-4 text-center font-bold uppercase tracking-wider text-[11px] min-w-[145px]"
-                    >
-                      {col.label}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#F1F5F9]">
-                {loading ? (
-                  Array.from({ length: 5 }).map((_, i) => (
-                    <tr key={i}>
-                      <td colSpan={columns.length + 1} className="px-5 py-4">
-                        <div className="h-6 rounded-lg bg-[#F1F5F9] animate-pulse" />
-                      </td>
-                    </tr>
-                  ))
-                ) : matrix.length === 0 ? (
-                  <tr>
-                    <td
-                      colSpan={columns.length + 1}
-                      className="px-5 py-12 text-center text-[#526077]"
-                    >
-                      Data matriks layanan bidang belum tersedia.
-                    </td>
-                  </tr>
-                ) : (
-                  matrix.map((b) => (
-                    <tr
-                      key={b.bidang_id}
-                      className="hover:bg-[#F8FAFC] transition-colors"
-                    >
-                      <td className="py-3.5 px-5">
-                        <div className="flex items-center gap-2.5">
-                          <span className="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-[#EEF3FA] text-[#0E2454] border border-[#CBD5E1] shrink-0">
-                            {b.bidang_code}
-                          </span>
-                          <span className="font-bold text-[#0F172A]">
-                            {b.bidang_name}
-                          </span>
-                        </div>
-                      </td>
-
-                      {columns.map((col) => {
-                        const svc = b.services.find((s) => s.code === col.code);
-                        const isEnabled = svc?.is_enabled ?? false;
-                        const key = `${b.bidang_id}-${svc?.service_id}`;
-                        const isUpdating = updatingKey === key;
-
-                        return (
-                          <td
-                            key={col.code}
-                            className="py-3.5 px-4 text-center"
-                          >
-                            {svc ? (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  handleToggle(
-                                    b.bidang_id,
-                                    svc.service_id,
-                                    isEnabled,
-                                    b.bidang_code,
-                                    col.label
-                                  )
-                                }
-                                disabled={isUpdating}
-                                aria-pressed={isEnabled}
-                                className={`inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-xl text-[11px] font-bold transition-colors border cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B3B82] ${
-                                  isEnabled
-                                    ? "bg-[#E7F6EE] text-[#006B37] border-[#BBF7D0] hover:bg-[#D1FAE5]"
-                                    : "bg-[#F1F5F9] text-[#475569] border-[#CBD5E1] hover:bg-[#E2E8F0]"
-                                }`}
-                              >
-                                {isUpdating ? (
-                                  <RefreshCw
-                                    size={12}
-                                    aria-hidden="true"
-                                    className="animate-spin"
-                                  />
-                                ) : isEnabled ? (
-                                  <CheckCircle2 size={13} aria-hidden="true" />
-                                ) : (
-                                  <XCircle size={13} aria-hidden="true" />
-                                )}
-                                <span>{isEnabled ? "Aktif" : "Nonaktif"}</span>
-                              </button>
-                            ) : (
-                              <span className="text-[#94A3B8]">-</span>
-                            )}
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        )}
+        <ServiceMatrixTabs
+          tabs={MATRIX_TABS}
+          activeKey={activeTab}
+          onSelect={(key) => setActiveTab(key as TabType)}
+        />
+        <ServiceMatrixTable
+          matrix={matrix}
+          columns={columns}
+          loading={loading}
+          error={error}
+          updatingKey={updatingKey}
+          onToggle={handleToggle}
+          onRetry={reloadMatrix}
+        />
       </SurfaceCard>
     </div>
   );
