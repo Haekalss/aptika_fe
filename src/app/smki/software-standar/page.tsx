@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect } from "react";
 import { useAutoOpenCreateModal } from "@/hooks/useAutoOpenCreateModal";
 import { SoftwareStandarExportModal } from "@/components/smki/software-standar/SoftwareStandarExportModal";
 import { SoftwareStandarDeleteModal } from "@/components/smki/software-standar/SoftwareStandarDeleteModal";
@@ -19,6 +19,19 @@ export default function SmkiSoftwareStandarPage() {
   const { bidang } = useAuthStore();
   const s = useSoftwareStandar();
   const groups = buildGroups(s.items);
+
+  // Live-refresh setelah data dibuat lewat mini form NavBot.
+  useEffect(() => {
+    const handleNavBotCreated = (e: Event) => {
+      const detail = (e as CustomEvent<{ path?: string }>).detail;
+      if (detail?.path === "/smki/software-standar") {
+        s.refreshData();
+      }
+    };
+    window.addEventListener("navbot:data-created", handleNavBotCreated);
+    return () => window.removeEventListener("navbot:data-created", handleNavBotCreated);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <ServiceRouteGuard requiredService="SMKI">

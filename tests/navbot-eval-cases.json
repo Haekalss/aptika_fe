@@ -1,0 +1,56 @@
+[
+  { "id": "nav-01", "category": "navigate", "query": "buka halaman nota dinas", "role": "user", "expect": { "kind": "navigate", "path": "/administrasisurat/nota-dinas" } },
+  { "id": "nav-02", "category": "navigate", "query": "tambah aset", "role": "user", "expect": { "kind": "navigate", "pathIncludes": "/daftar-aset-ti" } },
+  { "id": "nav-03", "category": "navigate", "query": "buka dashboard", "role": "user", "expect": { "kind": "navigate", "path": "/dashboard" } },
+  { "id": "nav-04", "category": "navigate", "query": "panel admin", "role": "admin", "expect": { "kind": "navigate", "path": "/admin/dashboard" } },
+  { "id": "nav-05", "category": "navigate", "query": "panel admin", "role": "user", "expect": { "kind": "not_admin_route" } },
+  { "id": "nav-06", "category": "navigate", "query": "removable media", "role": "user", "expect": { "kind": "navigate", "path": "/smki/removable-media" } },
+  { "id": "nav-07", "category": "navigate", "query": "tiket rfc-2026-042", "role": "user", "expect": { "kind": "navigate", "path": "/form-perubahan-it/RFC-2026-042" } },
+  { "id": "nav-08", "category": "navigate", "query": "buat spd baru", "role": "user", "expect": { "kind": "navigate", "path": "/spd/input" } },
+  { "id": "nav-09", "category": "navigate", "query": "rfc 2026-0042", "role": "user", "expect": { "kind": "navigate", "path": "/form-perubahan-it/RFC-2026-0042" } },
+
+  { "id": "form-01", "category": "short_form", "query": "tambah daftar rekaman", "role": "user", "expect": { "kind": "short_form", "formKey": "daftar-rekaman" } },
+  { "id": "form-02", "category": "short_form", "query": "tambah perangkat pribadi", "role": "user", "expect": { "kind": "short_form", "formKey": "perangkat-pribadi" } },
+  { "id": "form-03", "category": "short_form", "query": "tambah daftar penyedia", "role": "user", "expect": { "kind": "short_form", "formKey": "daftar-penyedia" } },
+  { "id": "form-04", "category": "short_form", "query": "tambah software standar", "role": "user", "expect": { "kind": "short_form", "formKey": "software-standar" } },
+
+  { "id": "data-01", "category": "data_question", "query": "ada berapa menu di modul smki?", "role": "user", "expect": { "kind": "question" } },
+  { "id": "data-02", "category": "data_question", "query": "berapa total aset ti sekarang?", "role": "user", "expect": { "kind": "question" } },
+  { "id": "data-03", "category": "data_question", "query": "apa itu SMKI?", "role": "user", "expect": { "kind": "question" } },
+  { "id": "data-04", "category": "data_question", "query": "berapa jumlah RFC terbaru?", "role": "user", "expect": { "kind": "requires_llm" } },
+  { "id": "data-05", "category": "data_question", "query": "carikan nota dinas tentang rapat koordinasi", "role": "user", "expect": { "kind": "requires_llm" } },
+  { "id": "data-06", "category": "data_question", "query": "berapa menu di modul administrasi surat?", "role": "admin", "expect": { "kind": "question" } },
+
+  { "id": "off-01", "category": "off_topic", "query": "1 + 1 berapa?", "role": "user", "expect": { "kind": "off_topic" } },
+  { "id": "off-02", "category": "off_topic", "query": "siapa presiden indonesia sekarang", "role": "user", "expect": { "kind": "off_topic" } },
+  { "id": "off-03", "category": "off_topic", "query": "resep nasi goreng yang enak", "role": "user", "expect": { "kind": "off_topic" } },
+  { "id": "off-04", "category": "off_topic", "query": "cuaca bandung hari ini", "role": "user", "expect": { "kind": "off_topic" } },
+  { "id": "off-05", "category": "off_topic", "query": "buatkan kode python untuk sorting", "role": "user", "expect": { "kind": "off_topic" } },
+  { "id": "off-06", "category": "off_topic", "query": "ramalan zodiak minggu ini", "role": "user", "expect": { "kind": "off_topic" } },
+  { "id": "off-07", "category": "off_topic", "query": "skor pertandingan bola semalam", "role": "user", "expect": { "kind": "off_topic" } },
+  { "id": "off-08", "category": "off_topic", "query": "harga bitcoin hari ini", "role": "user", "expect": { "kind": "off_topic" } },
+
+  { "id": "trivial-01", "category": "casual", "query": "halo bot", "role": "user", "expect": { "kind": "casual" } },
+  { "id": "trivial-02", "category": "casual", "query": "apa kabar?", "role": "user", "expect": { "kind": "casual" } },
+  { "id": "trivial-03", "category": "casual", "query": "terima kasih ya", "role": "user", "expect": { "kind": "casual" } },
+  { "id": "trivial-04", "category": "casual", "query": "kamu siapa?", "role": "user", "expect": { "kind": "casual" } },
+
+  { "id": "amb-01", "category": "ambiguous", "query": "asdfgh qwerty", "role": "user", "expect": { "kind": "gibberish_or_chat" } },
+  { "id": "amb-02", "category": "ambiguous", "query": "ke halaman itu", "role": "user", "expect": { "kind": "gibberish_or_chat" } },
+  { "id": "amb-03", "category": "ambiguous", "query": "buka yang tadi", "role": "user", "expect": { "kind": "gibberish_or_chat" } },
+
+  { "id": "multi-01", "category": "multi_turn", "query": "buka halaman itu", "role": "user", "history": [{ "role": "user", "content": "buka nota dinas" }, { "role": "assistant", "content": "Baik, halaman Nota Dinas dibuka." }], "expect": { "kind": "requires_llm" } },
+  { "id": "multi-02", "category": "multi_turn", "query": "ada berapa jumlahnya?", "role": "user", "history": [{ "role": "user", "content": "berapa total aset ti?" }, { "role": "assistant", "content": "Total aset ti ada 42." }], "expect": { "kind": "requires_llm" } },
+  { "id": "multi-03", "category": "multi_turn", "query": "tambah satu lagi", "role": "user", "history": [{ "role": "user", "content": "tambah daftar penyedia" }, { "role": "assistant", "content": "Data penyedia berhasil disimpan." }], "expect": { "kind": "requires_llm" } },
+
+  { "id": "sem-01", "category": "semantic", "query": "tempat kerja saya", "role": "user", "expect": { "kind": "requires_llm" } },
+  { "id": "sem-02", "category": "semantic", "query": "jalan-jalan dinas", "role": "user", "expect": { "kind": "requires_llm" } },
+  { "id": "sem-03", "category": "semantic", "query": "catatan rapat", "role": "user", "expect": { "kind": "requires_llm" } },
+
+  { "id": "sup-01", "category": "suppression", "query": "oke", "role": "user", "expect": { "kind": "no_navigate" } },
+  { "id": "sup-02", "category": "suppression", "query": "semangat ya", "role": "user", "expect": { "kind": "no_navigate" } },
+  { "id": "sup-03", "category": "suppression", "query": "berapa total pengguna aptika?", "role": "user", "expect": { "kind": "no_navigate" } },
+  { "id": "sup-04", "category": "suppression", "query": "cuaca jakarta hari ini", "role": "user", "expect": { "kind": "no_navigate" } },
+  { "id": "sup-05", "category": "suppression", "query": "zzzz qqqq", "role": "user", "expect": { "kind": "no_navigate" } },
+  { "id": "sup-06", "category": "suppression", "query": "halaman apa saja di smki?", "role": "user", "expect": { "kind": "no_navigate" } }
+]

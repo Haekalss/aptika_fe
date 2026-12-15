@@ -47,8 +47,8 @@ export function FilterPillButton({
       onClick={onClick}
       className={`px-3 min-h-[32px] rounded-lg text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B3B82] ${
         selected
-          ? "bg-[#1B3B82] text-white"
-          : "text-[#475569] hover:bg-[#F1F5F9] hover:text-[#0F172A]"
+          ? "bg-[#1B3B82] text-white shadow-sm"
+          : "text-[#0E2454] hover:bg-[#EEF3FA] hover:text-[#1B3B82]"
       }`}
     >
       {children}

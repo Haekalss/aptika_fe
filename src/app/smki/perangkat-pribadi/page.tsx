@@ -62,6 +62,18 @@ export default function PerangkatPribadiPage() {
     return () => clearTimeout(t);
   }, [loadData]);
 
+  // Live-refresh setelah data dibuat lewat mini form NavBot.
+  useEffect(() => {
+    const handleNavBotCreated = (e: Event) => {
+      const detail = (e as CustomEvent<{ path?: string }>).detail;
+      if (detail?.path === "/smki/perangkat-pribadi") {
+        loadData();
+      }
+    };
+    window.addEventListener("navbot:data-created", handleNavBotCreated);
+    return () => window.removeEventListener("navbot:data-created", handleNavBotCreated);
+  }, [loadData]);
+
   const handleDocx = async (id: number) => {
     try {
       await downloadPerangkatPribadiDocx(id);
