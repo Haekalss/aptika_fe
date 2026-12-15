@@ -116,6 +116,11 @@ test('guardrail: konteks Aptika tidak false-positive oleh kata topik umum', () =
   assert.equal(isOffTopicForNavBot('berapa harga lisensi office untuk kantor?'), false);
 });
 
+test('guardrail: ekspresi matematika sederhana ditolak', () => {
+  assert.equal(isOffTopicForNavBot('9 + 1'), true);
+  assert.equal(isOffTopicForNavBot('berapa 9 × 3 untuk data?'), true);
+});
+
 test('rate limiter sliding window membatasi per kunci dalam jendela', () => {
   const limiter = createSlidingWindowLimiter(3, 1000);
   const t0 = 1_000_000;

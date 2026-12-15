@@ -21,7 +21,30 @@ const GREETING_OR_CASUAL_PATTERN =
 const APTIKA_CONTEXT_PATTERN =
   /\b(aptika|smki|aset|rfc|perubahan|surat|nodin|nota dinas|spd|sppd|iki|magang|tugas|kanban|wa\s*bot|whatsapp|master|profil|dashboard|admin|user|bidang|penyedia|vendor|rekaman|byod|perangkat|insiden|audit|drp|kepatuhan|cctv|hardening|kriptografi|kerentanan|pentest|notulen|backup|restore|risiko|risk|kompetensi|software|hak akses|akses|menu|halaman|form|tambah|buat|input|cari|data|berapa|total|jumlah|status|rekap|statistik|daftar|list|terbaru)\b/i;
 
-const PURE_MATH_PATTERN = /(\d+\s*[+\-*/×÷^=]\s*\d+)/;
+function containsPureMathExpression(query: string): boolean {
+  const isDigit = (character: string | undefined) =>
+    character !== undefined && character >= "0" && character <= "9";
+  const isOperator = (character: string | undefined) =>
+    character !== undefined && "+-*/×÷^=".includes(character);
+
+  let index = 0;
+  while (index < query.length) {
+    if (!isDigit(query[index])) {
+      index += 1;
+      continue;
+    }
+
+    while (isDigit(query[index])) index += 1;
+    while (query[index] !== undefined && /\s/.test(query[index])) index += 1;
+    if (!isOperator(query[index])) continue;
+
+    index += 1;
+    while (query[index] !== undefined && /\s/.test(query[index])) index += 1;
+    if (isDigit(query[index])) return true;
+  }
+
+  return false;
+}
 
 const GENERAL_OFFTOPIC_PATTERN =
   /\b(politik|pemilu|ibukota|resep|masak|cuaca|ramalan|zodiak|puisi|pantun|cerpen|lirik|chord|film|bola|skor|bitcoin|saham|translate|terjemahkan|coding|buatkan kode|python|javascript)\b/i;
@@ -34,7 +57,7 @@ export function isGreetingOrCasualQuery(query: string): boolean {
 export function isOffTopicForNavBot(query: string): boolean {
   const q = query.trim();
   if (!q) return true;
-  if (PURE_MATH_PATTERN.test(q)) return true;
+  if (containsPureMathExpression(q)) return true;
   if (GREETING_OR_CASUAL_PATTERN.test(q)) return false;
   if (APTIKA_CONTEXT_PATTERN.test(q)) return false;
   if (GENERAL_OFFTOPIC_PATTERN.test(q)) return true;
