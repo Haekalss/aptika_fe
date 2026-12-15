@@ -161,7 +161,7 @@ export default function AdminLayout({
       storedRole = undefined;
     }
     if (!token || storedRole !== "admin") {
-      router.replace("/");
+      router.replace(storedRole === "magang" ? "/portal-magang" : "/");
     }
   }, [router]);
 

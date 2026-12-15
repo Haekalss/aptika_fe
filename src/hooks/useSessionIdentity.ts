@@ -70,6 +70,7 @@ export function useSessionIdentity(options: SessionIdentityOptions = {}) {
   const isAdmin = Boolean(
     isSuperAdmin || user?.role === "admin" || currentUser?.role === "admin"
   );
+  const isMagang = Boolean(mounted && user?.role === "magang");
 
   const fullName = mounted
     ? user?.name || currentUser?.name || "Pegawai"
@@ -84,6 +85,8 @@ export function useSessionIdentity(options: SessionIdentityOptions = {}) {
         ? "Super Admin"
         : user?.role === "admin"
         ? "Administrator"
+        : isMagang
+        ? "Peserta Magang"
         : "Pegawai")
     : "Pegawai";
 
@@ -112,6 +115,7 @@ export function useSessionIdentity(options: SessionIdentityOptions = {}) {
     services,
     isSuperAdmin,
     isAdmin,
+    isMagang,
     fullName,
     firstName,
     roleLabel,

@@ -64,11 +64,13 @@ const ROLE_FILTER_OPTIONS: SelectOption[] = [
   { value: "", label: "Semua Role" },
   { value: "admin", label: "Admin" },
   { value: "user", label: "User" },
+  { value: "magang", label: "Peserta Magang" },
 ];
 
 const FORM_ROLE_OPTIONS: SelectOption[] = [
   { value: "user", label: "User" },
   { value: "admin", label: "Admin" },
+  { value: "magang", label: "Peserta Magang" },
 ];
 
 const FORM_STATUS_OPTIONS: SelectOption[] = [
@@ -662,6 +664,8 @@ export default function AdminUsersPage() {
                                 className={`inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase border ${
                                   u.role === "admin"
                                     ? "bg-[#EEF3FA] text-[#0E2454] border-[#CBD5E1]"
+                                    : u.role === "magang"
+                                    ? "bg-[#E7F6EE] text-[#006B37] border-[#BBF7D0]"
                                     : "bg-[#F1F5F9] text-[#475569] border-[#CBD5E1]"
                                 }`}
                               >

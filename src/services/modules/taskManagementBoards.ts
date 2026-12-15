@@ -40,7 +40,7 @@ export const updateProject = async (
     bidang_id?: number | string;
   }
 ) => {
-  const backendPayload: any = {};
+  const backendPayload: Record<string, string | number> = {};
   if (payload.name !== undefined) backendPayload.name = payload.name;
   if (payload.description !== undefined) backendPayload.description = payload.description;
   if (payload.start_date !== undefined) backendPayload.start_date = payload.start_date;
@@ -232,6 +232,20 @@ export const uploadMagangNda = async (id: number, file: File) => {
   const formData = new FormData();
   formData.append("nda_file", file);
   const res = await api.post(`/magang/${id}/upload-nda`, formData, {
+    headers: { "Content-Type": "multipart/form-data" },
+  });
+  return res.data;
+};
+
+export const getMyMagangPortalProfile = async () => {
+  const res = await api.get("/portal-magang/me");
+  return res.data;
+};
+
+export const uploadMyPortalNda = async (file: File) => {
+  const formData = new FormData();
+  formData.append("nda_file", file);
+  const res = await api.post("/portal-magang/upload-nda", formData, {
     headers: { "Content-Type": "multipart/form-data" },
   });
   return res.data;

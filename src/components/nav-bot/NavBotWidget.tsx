@@ -128,8 +128,16 @@ export default function NavBotWidget() {
   const hasToken =
     typeof window !== "undefined" && Boolean(localStorage.getItem("token"));
 
-  // Hanya tampil setelah login dan tidak muncul di landing page (/) atau /login
-  if (!initialized || !user || !hasToken || pathname === "/" || pathname === "/login") {
+  // Hanya tampil setelah login untuk pegawai/admin (tidak muncul di halaman publik atau portal magang)
+  if (
+    !initialized ||
+    !user ||
+    !hasToken ||
+    user.role === "magang" ||
+    pathname === "/" ||
+    pathname === "/login" ||
+    pathname?.startsWith("/portal-magang")
+  ) {
     return null;
   }
 

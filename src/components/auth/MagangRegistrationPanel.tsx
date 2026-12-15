@@ -1,17 +1,21 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AlertCircle, CheckCircle2, GraduationCap, Printer } from "lucide-react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  GraduationCap,
+  LogIn,
+} from "lucide-react";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { createMagang, getBidangs } from "@/services/api";
-import {
-  formatIndonesianTimestamp,
-  printMagangNda,
-} from "@/utils/magangNdaPrint";
+import { formatIndonesianTimestamp } from "@/utils/magangNdaPrint";
 
 interface RegisteredMagangSummary {
-  id?: number;
   nama: string;
+  email: string;
   namaKampus: string;
   bidangLabel: string;
   registeredAt: string;
@@ -26,6 +30,7 @@ interface BidangOption {
 interface MagangRegistrationPanelProps {
   isOpen: boolean;
   onBack: () => void;
+  onProceedToLogin?: (email: string) => void;
 }
 
 const computeStatusMagang = (tglMulai: string, tglSelesai: string) => {
@@ -45,6 +50,7 @@ const computeStatusMagang = (tglMulai: string, tglSelesai: string) => {
 export function MagangRegistrationPanel({
   isOpen,
   onBack,
+  onProceedToLogin,
 }: MagangRegistrationPanelProps) {
   const [bidangs, setBidangs] = useState<BidangOption[]>([]);
   const [bidangsLoading, setBidangsLoading] = useState(false);
@@ -52,20 +58,18 @@ export function MagangRegistrationPanel({
   const [success, setSuccess] = useState(false);
   const [registeredInfo, setRegisteredInfo] =
     useState<RegisteredMagangSummary | null>(null);
-  const [ndaNotice, setNdaNotice] = useState<{
-    type: "info" | "error";
-    text: string;
-  } | null>(null);
+  const [showPass, setShowPass] = useState(false);
   const [error, setError] = useState("");
   const [cvFile, setCvFile] = useState<File | null>(null);
 
   const [formData, setFormData] = useState({
     nama: "",
+    email: "",
+    password: "",
     nama_kampus: "",
     bidang_id: "3",
     tgl_mulai_magang: "",
     tgl_selesai_magang: "",
-    sertifikat: "Belum menerima",
     keterangan: "",
   });
 
@@ -103,17 +107,18 @@ export function MagangRegistrationPanel({
   const resetForm = () => {
     setFormData({
       nama: "",
+      email: "",
+      password: "",
       nama_kampus: "",
       bidang_id: bidangs.length > 0 ? String(bidangs[0].id) : "3",
       tgl_mulai_magang: "",
       tgl_selesai_magang: "",
-      sertifikat: "Belum menerima",
       keterangan: "",
     });
     setCvFile(null);
+    setShowPass(false);
     setSuccess(false);
     setRegisteredInfo(null);
-    setNdaNotice(null);
     setError("");
   };
 
@@ -122,9 +127,24 @@ export function MagangRegistrationPanel({
     onBack();
   };
 
+  const handleProceedLogin = () => {
+    const emailToPrefill = registeredInfo?.email || "";
+    resetForm();
+    if (onProceedToLogin && emailToPrefill) {
+      onProceedToLogin(emailToPrefill);
+      return;
+    }
+    onBack();
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+
+    if (formData.password.length < 8) {
+      setError("Kata sandi akun magang minimal 8 karakter.");
+      return;
+    }
 
     if (cvFile && cvFile.size > 2 * 1024 * 1024) {
       setError("Ukuran file CV Magang tidak boleh melebihi 2MB.");
@@ -134,26 +154,31 @@ export function MagangRegistrationPanel({
     setSubmitting(true);
     try {
       const payload = new FormData();
-      payload.append("nama", formData.nama);
-      payload.append("nama_kampus", formData.nama_kampus);
+      payload.append("nama", formData.nama.trim());
+      payload.append("email", formData.email.trim().toLowerCase());
+      payload.append("password", formData.password);
+      payload.append("nama_kampus", formData.nama_kampus.trim());
       payload.append("bidang_id", formData.bidang_id);
       payload.append("tgl_mulai_magang", formData.tgl_mulai_magang);
       payload.append("tgl_selesai_magang", formData.tgl_selesai_magang);
-      payload.append("sertifikat", formData.sertifikat);
+      payload.append("sertifikat", "Belum menerima");
       if (formData.keterangan) payload.append("keterangan", formData.keterangan);
       if (cvFile) payload.append("cv_magang", cvFile);
 
       const res = await createMagang(payload);
       const created = res?.data;
+      const account = res?.account;
       const matchedBidang = bidangs.find(
         (b) => String(b.id) === String(formData.bidang_id)
       );
-      const registeredAt =
-        created?.created_at || new Date().toISOString();
+      const registeredAt = created?.created_at || new Date().toISOString();
 
       setRegisteredInfo({
-        id: typeof created?.id === "number" ? created.id : undefined,
         nama: created?.nama || formData.nama,
+        email:
+          account?.email ||
+          created?.email ||
+          formData.email.trim().toLowerCase(),
         namaKampus: created?.nama_kampus || formData.nama_kampus,
         bidangLabel:
           created?.bidang?.name ||
@@ -161,62 +186,32 @@ export function MagangRegistrationPanel({
           "Diskominfo Provinsi Jawa Barat",
         registeredAt,
       });
-      setNdaNotice(null);
       setSuccess(true);
     } catch (err: unknown) {
       const apiErr = err as {
-        response?: { status?: number; data?: { message?: string } };
+        response?: {
+          status?: number;
+          data?: { message?: string; errors?: Record<string, string[]> };
+        };
       };
+      const firstFieldError = apiErr?.response?.data?.errors
+        ? Object.values(apiErr.response.data.errors).flat()[0]
+        : undefined;
       if (apiErr?.response?.status === 413) {
         setError("Gagal menyimpan data: Ukuran file terlalu besar (Maksimal 2MB).");
+      } else if (firstFieldError) {
+        setError(firstFieldError);
       } else if (apiErr?.response?.data?.message) {
         setError(`Gagal menyimpan data: ${apiErr.response.data.message}`);
       } else {
-        setError("Gagal menyimpan data. Pastikan semua kolom wajib telah diisi dengan benar.");
+        setError(
+          "Gagal menyimpan data. Pastikan semua kolom wajib telah diisi dengan benar."
+        );
       }
       console.error("Error submitting magang application:", err);
     } finally {
       setSubmitting(false);
     }
-  };
-
-  const handlePrintNdaNow = () => {
-    if (!registeredInfo) return;
-    const result = printMagangNda({
-      nama: registeredInfo.nama,
-      namaKampus: registeredInfo.namaKampus,
-      dateInput: registeredInfo.registeredAt,
-      sequenceNumber:
-        typeof registeredInfo.id === "number"
-          ? registeredInfo.id + 6
-          : undefined,
-    });
-
-    if (!result.ok) {
-      setNdaNotice({
-        type: "error",
-        text:
-          result.error ||
-          "Gagal membuka jendela cetak. Pastikan pop-up browser diizinkan.",
-      });
-      return;
-    }
-
-    if (typeof window !== "undefined" && registeredInfo.id) {
-      try {
-        const saved = localStorage.getItem("printed_nda_ids");
-        const existing: string[] = saved ? JSON.parse(saved) : [];
-        const updated = Array.from(
-          new Set([...existing.map(String), String(registeredInfo.id)])
-        );
-        localStorage.setItem("printed_nda_ids", JSON.stringify(updated));
-      } catch {}
-    }
-
-    setNdaNotice({
-      type: "info",
-      text: `Jendela cetak NDA (${result.nomorSurat}) telah dibuka dengan tanggal pendaftaran hari ini.`,
-    });
   };
 
   const currentStatus = computeStatusMagang(
@@ -234,7 +229,7 @@ export function MagangRegistrationPanel({
           : "opacity-0 pointer-events-none select-none"
       }`}
     >
-      {/* Step 1: Top Header Bar */}
+      {/* Top Header Bar */}
       <div
         className={`flex items-center justify-between gap-4 pb-3 border-b border-[#E2E8F0] shrink-0 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           isOpen
@@ -248,7 +243,7 @@ export function MagangRegistrationPanel({
           </div>
           <div className="min-w-0">
             <h2 className="text-lg font-extrabold text-[#0F172A] tracking-tight truncate">
-              {success ? "Pendaftaran Berhasil" : "Pendaftaran Magang"}
+              {success ? "Pendaftaran & Akun Aktif" : "Pendaftaran Magang"}
             </h2>
             <p className="text-xs text-[#64748B] truncate">
               Diskominfo Provinsi Jawa Barat
@@ -258,14 +253,14 @@ export function MagangRegistrationPanel({
       </div>
 
       {success ? (
-        <div className="flex-1 flex flex-col items-center justify-center text-center py-2 space-y-3.5">
+        <div className="flex-1 flex flex-col items-center justify-center text-center py-3 space-y-4">
           <div className="w-12 h-12 rounded-full bg-[#DCFCE7] text-[#007A42] flex items-center justify-center shrink-0">
             <CheckCircle2 size={26} aria-hidden="true" />
           </div>
 
-          <div className="space-y-1 max-w-sm">
+          <div className="space-y-1.5 max-w-md">
             <h3 className="text-lg font-extrabold text-[#0F172A] tracking-tight">
-              Data Pendaftaran Tersimpan
+              Akun Peserta Magang Berhasil Dibuat
             </h3>
             {registeredInfo && (
               <p className="text-xs font-semibold text-[#0E2454] tabular-nums">
@@ -274,31 +269,37 @@ export function MagangRegistrationPanel({
               </p>
             )}
             <p className="text-xs text-[#475569] leading-relaxed pt-0.5">
-              Cetak dokumen NDA sekarang untuk ditandatangani sebelum verifikasi.
+              Silakan masuk menggunakan akun di bawah ini untuk mengakses{" "}
+              <strong className="text-[#0E2454]">Portal Peserta Magang</strong>{" "}
+              dan mencetak dokumen NDA Anda.
             </p>
           </div>
 
-          {ndaNotice && (
-            <div
-              role={ndaNotice.type === "error" ? "alert" : "status"}
-              className={`max-w-sm w-full rounded-xl px-3 py-2 text-[11px] font-medium text-center ${
-                ndaNotice.type === "error"
-                  ? "bg-red-50 border border-red-200 text-red-800"
-                  : "bg-[#EEF3FA] border border-[#CBD5E1] text-[#0E2454]"
-              }`}
-            >
-              {ndaNotice.text}
+          {registeredInfo && (
+            <div className="w-full max-w-sm rounded-2xl bg-[#F8FAFC] border border-[#DCE4F0] p-3.5 text-left space-y-1.5">
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="text-[#64748B] font-medium">Email Login</span>
+                <span className="font-bold text-[#0E2454] truncate">
+                  {registeredInfo.email}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="text-[#64748B] font-medium">Bidang</span>
+                <span className="font-semibold text-[#0F172A] truncate">
+                  {registeredInfo.bidangLabel}
+                </span>
+              </div>
             </div>
           )}
 
           <div className="pt-1 flex flex-wrap items-center justify-center gap-2.5 w-full">
             <button
               type="button"
-              onClick={handlePrintNdaNow}
+              onClick={handleProceedLogin}
               className="px-5 min-h-[44px] bg-[#0E2454] hover:bg-[#1B3B82] text-white font-bold text-xs sm:text-sm rounded-xl shadow-[0_6px_16px_rgba(14,36,84,0.22)] transition-colors cursor-pointer inline-flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B3B82] focus-visible:ring-offset-2"
             >
-              <Printer size={16} aria-hidden="true" className="text-[#FACC15]" />
-              <span>Cetak Dokumen NDA</span>
+              <LogIn size={16} aria-hidden="true" className="text-[#FACC15]" />
+              <span>Masuk untuk Cetak NDA</span>
             </button>
 
             <button
@@ -306,32 +307,42 @@ export function MagangRegistrationPanel({
               onClick={handleBack}
               className="px-5 min-h-[44px] bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#334155] font-semibold text-xs sm:text-sm rounded-xl transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B3B82]"
             >
-              Kembali ke Login
+              Tutup
             </button>
           </div>
         </div>
       ) : (
-        <form onSubmit={handleSubmit} className="flex-1 flex flex-col justify-between pt-4 gap-3.5">
+        <form
+          onSubmit={handleSubmit}
+          className="flex-1 flex flex-col justify-between pt-3.5 gap-3"
+        >
           {error && (
             <div
               role="alert"
               className="flex items-start gap-2 p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-800 font-medium"
             >
-              <AlertCircle size={15} aria-hidden="true" className="text-red-600 shrink-0 mt-0.5" />
+              <AlertCircle
+                size={15}
+                aria-hidden="true"
+                className="text-red-600 shrink-0 mt-0.5"
+              />
               <span>{error}</span>
             </div>
           )}
 
-          {/* Step 2: Row 1 (Nama, Kampus, Bidang) */}
+          {/* Row 1: Nama & Email Akun */}
           <div
-            className={`relative z-30 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            className={`relative z-30 grid grid-cols-1 sm:grid-cols-2 gap-3 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
               isOpen
-                ? "translate-y-0 opacity-100 delay-[180ms]"
+                ? "translate-y-0 opacity-100 delay-[160ms]"
                 : "translate-y-4 opacity-0 delay-0"
             }`}
           >
             <div>
-              <label htmlFor="magang-nama" className="block text-xs font-semibold text-[#1E293B] mb-1">
+              <label
+                htmlFor="magang-nama"
+                className="block text-xs font-semibold text-[#1E293B] mb-1"
+              >
                 Nama Lengkap <span className="text-red-600">*</span>
               </label>
               <input
@@ -340,14 +351,87 @@ export function MagangRegistrationPanel({
                 required
                 tabIndex={isOpen ? 0 : -1}
                 value={formData.nama}
-                onChange={(e) => setFormData({ ...formData, nama: e.target.value })}
+                onChange={(e) =>
+                  setFormData({ ...formData, nama: e.target.value })
+                }
                 className="w-full h-10 border border-[#CBD5E1] rounded-xl px-3 text-sm text-[#0F172A] focus:border-[#1B3B82] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1B3B82]/20"
                 placeholder="Nama lengkap Anda"
               />
             </div>
 
             <div>
-              <label htmlFor="magang-kampus" className="block text-xs font-semibold text-[#1E293B] mb-1">
+              <label
+                htmlFor="magang-email"
+                className="block text-xs font-semibold text-[#1E293B] mb-1"
+              >
+                Email Akun Portal <span className="text-red-600">*</span>
+              </label>
+              <input
+                id="magang-email"
+                type="email"
+                required
+                autoComplete="email"
+                tabIndex={isOpen ? 0 : -1}
+                value={formData.email}
+                onChange={(e) =>
+                  setFormData({ ...formData, email: e.target.value })
+                }
+                className="w-full h-10 border border-[#CBD5E1] rounded-xl px-3 text-sm text-[#0F172A] focus:border-[#1B3B82] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1B3B82]/20"
+                placeholder="email@kampus.ac.id"
+              />
+            </div>
+          </div>
+
+          {/* Row 2: Kata Sandi & Kampus */}
+          <div
+            className={`relative z-25 grid grid-cols-1 sm:grid-cols-2 gap-3 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              isOpen
+                ? "translate-y-0 opacity-100 delay-[220ms]"
+                : "translate-y-4 opacity-0 delay-0"
+            }`}
+          >
+            <div>
+              <label
+                htmlFor="magang-password"
+                className="block text-xs font-semibold text-[#1E293B] mb-1"
+              >
+                Kata Sandi Login (Min 8 Karakter){" "}
+                <span className="text-red-600">*</span>
+              </label>
+              <div className="relative">
+                <input
+                  id="magang-password"
+                  type={showPass ? "text" : "password"}
+                  required
+                  minLength={8}
+                  autoComplete="new-password"
+                  tabIndex={isOpen ? 0 : -1}
+                  value={formData.password}
+                  onChange={(e) =>
+                    setFormData({ ...formData, password: e.target.value })
+                  }
+                  className="w-full h-10 border border-[#CBD5E1] rounded-xl pl-3 pr-10 text-sm text-[#0F172A] focus:border-[#1B3B82] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1B3B82]/20"
+                  placeholder="Buat kata sandi"
+                />
+                <button
+                  type="button"
+                  tabIndex={isOpen ? 0 : -1}
+                  onClick={() => setShowPass((v) => !v)}
+                  aria-label={
+                    showPass ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"
+                  }
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg text-[#64748B] hover:text-[#0F172A] flex items-center justify-center cursor-pointer"
+                >
+                  {showPass ? <EyeOff size={15} /> : <Eye size={15} />}
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="magang-kampus"
+                className="block text-xs font-semibold text-[#1E293B] mb-1"
+              >
                 Nama Kampus / Sekolah <span className="text-red-600">*</span>
               </label>
               <input
@@ -356,41 +440,55 @@ export function MagangRegistrationPanel({
                 required
                 tabIndex={isOpen ? 0 : -1}
                 value={formData.nama_kampus}
-                onChange={(e) => setFormData({ ...formData, nama_kampus: e.target.value })}
+                onChange={(e) =>
+                  setFormData({ ...formData, nama_kampus: e.target.value })
+                }
                 className="w-full h-10 border border-[#CBD5E1] rounded-xl px-3 text-sm text-[#0F172A] focus:border-[#1B3B82] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1B3B82]/20"
                 placeholder="Perguruan tinggi / sekolah"
               />
             </div>
+          </div>
 
+          {/* Row 3: Bidang, Tanggal Mulai, Tanggal Selesai */}
+          <div
+            className={`relative z-20 grid grid-cols-1 sm:grid-cols-3 gap-3 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              isOpen
+                ? "translate-y-0 opacity-100 delay-[280ms]"
+                : "translate-y-4 opacity-0 delay-0"
+            }`}
+          >
             <div>
-              <label htmlFor="magang-bidang" className="block text-xs font-semibold text-[#1E293B] mb-1">
+              <label
+                htmlFor="magang-bidang"
+                className="block text-xs font-semibold text-[#1E293B] mb-1"
+              >
                 Bidang Tujuan <span className="text-red-600">*</span>
               </label>
               <CustomSelect
                 id="magang-bidang"
                 value={formData.bidang_id}
                 tabIndex={isOpen ? 0 : -1}
-                placeholder={bidangsLoading ? "Memuat daftar bidang..." : "Pilih Bidang / Unit Kerja"}
-                emptyText="Data bidang belum tersedia (pastikan server API aktif)"
+                placeholder={
+                  bidangsLoading
+                    ? "Memuat daftar bidang..."
+                    : "Pilih Bidang"
+                }
+                emptyText="Data bidang belum tersedia"
                 options={bidangs.map((b) => ({
                   value: String(b.id),
                   label: `${b.name} (${b.code})`,
                 }))}
-                onChange={(val) => setFormData({ ...formData, bidang_id: val })}
+                onChange={(val) =>
+                  setFormData({ ...formData, bidang_id: val })
+                }
               />
             </div>
-          </div>
 
-          {/* Step 3: Row 2 (Tanggal Mulai, Selesai, Status) */}
-          <div
-            className={`relative z-20 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-              isOpen
-                ? "translate-y-0 opacity-100 delay-[250ms]"
-                : "translate-y-4 opacity-0 delay-0"
-            }`}
-          >
             <div>
-              <label htmlFor="magang-mulai" className="block text-xs font-semibold text-[#1E293B] mb-1">
+              <label
+                htmlFor="magang-mulai"
+                className="block text-xs font-semibold text-[#1E293B] mb-1"
+              >
                 Tanggal Mulai <span className="text-red-600">*</span>
               </label>
               <input
@@ -399,13 +497,21 @@ export function MagangRegistrationPanel({
                 required
                 tabIndex={isOpen ? 0 : -1}
                 value={formData.tgl_mulai_magang}
-                onChange={(e) => setFormData({ ...formData, tgl_mulai_magang: e.target.value })}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    tgl_mulai_magang: e.target.value,
+                  })
+                }
                 className="w-full h-10 border border-[#CBD5E1] rounded-xl px-3 text-sm text-[#0F172A] focus:border-[#1B3B82] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1B3B82]/20"
               />
             </div>
 
             <div>
-              <label htmlFor="magang-selesai" className="block text-xs font-semibold text-[#1E293B] mb-1">
+              <label
+                htmlFor="magang-selesai"
+                className="block text-xs font-semibold text-[#1E293B] mb-1"
+              >
                 Tanggal Selesai <span className="text-red-600">*</span>
               </label>
               <input
@@ -414,14 +520,47 @@ export function MagangRegistrationPanel({
                 required
                 tabIndex={isOpen ? 0 : -1}
                 value={formData.tgl_selesai_magang}
-                onChange={(e) => setFormData({ ...formData, tgl_selesai_magang: e.target.value })}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    tgl_selesai_magang: e.target.value,
+                  })
+                }
                 className="w-full h-10 border border-[#CBD5E1] rounded-xl px-3 text-sm text-[#0F172A] focus:border-[#1B3B82] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1B3B82]/20"
+              />
+            </div>
+          </div>
+
+          {/* Row 4: Upload CV + Status Periode */}
+          <div
+            className={`relative z-10 grid grid-cols-1 sm:grid-cols-3 gap-3 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              isOpen
+                ? "translate-y-0 opacity-100 delay-[340ms]"
+                : "translate-y-4 opacity-0 delay-0"
+            }`}
+          >
+            <div className="sm:col-span-2">
+              <label
+                htmlFor="magang-cv"
+                className="block text-xs font-semibold text-[#1E293B] mb-1"
+              >
+                Upload CV (PDF/DOC/JPG/PNG){" "}
+                <span className="text-red-600">* (Maks 2MB)</span>
+              </label>
+              <input
+                id="magang-cv"
+                type="file"
+                accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+                required
+                tabIndex={isOpen ? 0 : -1}
+                onChange={(e) => setCvFile(e.target.files?.[0] || null)}
+                className="w-full h-10 text-xs text-[#475569] file:mr-3 file:h-full file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[#EFF6FF] file:text-[#1B3B82] hover:file:bg-[#DBEAFE] transition-colors cursor-pointer border border-[#CBD5E1] rounded-xl p-1"
               />
             </div>
 
             <div>
               <span className="block text-xs font-semibold text-[#1E293B] mb-1">
-                Status Magang
+                Status Periode
               </span>
               <div
                 className={`w-full h-10 flex items-center rounded-xl px-3 text-xs font-semibold border ${
@@ -437,48 +576,7 @@ export function MagangRegistrationPanel({
             </div>
           </div>
 
-          {/* Step 4: Row 3 (Sertifikat & Upload CV) */}
-          <div
-            className={`relative z-10 grid grid-cols-1 sm:grid-cols-2 gap-3.5 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-              isOpen
-                ? "translate-y-0 opacity-100 delay-[320ms]"
-                : "translate-y-4 opacity-0 delay-0"
-            }`}
-          >
-            <div>
-              <label htmlFor="magang-sertifikat" className="block text-xs font-semibold text-[#1E293B] mb-1">
-                Status Sertifikat
-              </label>
-              <CustomSelect
-                id="magang-sertifikat"
-                value={formData.sertifikat}
-                tabIndex={isOpen ? 0 : -1}
-                placeholder="Pilih status sertifikat"
-                options={[
-                  { value: "Belum menerima", label: "Belum menerima" },
-                  { value: "Sudah menerima", label: "Sudah menerima" },
-                ]}
-                onChange={(val) => setFormData({ ...formData, sertifikat: val })}
-              />
-            </div>
-
-            <div>
-              <label htmlFor="magang-cv" className="block text-xs font-semibold text-[#1E293B] mb-1">
-                Upload CV (PDF/DOC/JPG/PNG) <span className="text-red-600">* (Maks 2MB)</span>
-              </label>
-              <input
-                id="magang-cv"
-                type="file"
-                accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
-                required
-                tabIndex={isOpen ? 0 : -1}
-                onChange={(e) => setCvFile(e.target.files?.[0] || null)}
-                className="w-full h-10 text-xs text-[#475569] file:mr-3 file:h-full file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[#EFF6FF] file:text-[#1B3B82] hover:file:bg-[#DBEAFE] transition-colors cursor-pointer border border-[#CBD5E1] rounded-xl p-1"
-              />
-            </div>
-          </div>
-
-          {/* Step 5: Keterangan */}
+          {/* Row 5: Keterangan */}
           <div
             className={`relative z-0 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
               isOpen
@@ -486,25 +584,30 @@ export function MagangRegistrationPanel({
                 : "translate-y-4 opacity-0 delay-0"
             }`}
           >
-            <label htmlFor="magang-keterangan" className="block text-xs font-semibold text-[#1E293B] mb-1">
+            <label
+              htmlFor="magang-keterangan"
+              className="block text-xs font-semibold text-[#1E293B] mb-1"
+            >
               Keterangan (Opsional)
             </label>
-            <textarea
+            <input
               id="magang-keterangan"
+              type="text"
               tabIndex={isOpen ? 0 : -1}
               value={formData.keterangan}
-              onChange={(e) => setFormData({ ...formData, keterangan: e.target.value })}
-              className="w-full border border-[#CBD5E1] rounded-xl px-3 py-2 text-sm text-[#0F172A] focus:border-[#1B3B82] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1B3B82]/20 resize-none"
-              rows={1}
-              placeholder="Catatan tambahan jika diperlukan"
+              onChange={(e) =>
+                setFormData({ ...formData, keterangan: e.target.value })
+              }
+              className="w-full h-10 border border-[#CBD5E1] rounded-xl px-3 text-sm text-[#0F172A] focus:border-[#1B3B82] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1B3B82]/20"
+              placeholder="Catatan tambahan atau program studi"
             />
           </div>
 
-          {/* Step 6: Footer Action (Batal + Kirim Pendaftaran) */}
+          {/* Footer Action */}
           <div
-            className={`flex items-center justify-end gap-2.5 pt-3 border-t border-[#E2E8F0] transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            className={`flex items-center justify-end gap-2.5 pt-2.5 border-t border-[#E2E8F0] transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
               isOpen
-                ? "translate-y-0 opacity-100 delay-[450ms]"
+                ? "translate-y-0 opacity-100 delay-[440ms]"
                 : "translate-y-4 opacity-0 delay-0"
             }`}
           >
@@ -522,7 +625,7 @@ export function MagangRegistrationPanel({
               tabIndex={isOpen ? 0 : -1}
               className="px-6 h-10 bg-[#1B3B82] hover:bg-[#142C61] text-white text-xs font-semibold rounded-xl shadow-[0_6px_16px_rgba(27,59,130,0.24)] transition-all disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer flex items-center gap-2"
             >
-              {submitting ? "Mengirim..." : "Kirim Pendaftaran"}
+              {submitting ? "Membuat Akun..." : "Daftar & Buat Akun"}
             </button>
           </div>
         </form>

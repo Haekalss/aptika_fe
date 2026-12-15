@@ -5,6 +5,7 @@ import React, {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
 } from "react";
@@ -52,9 +53,21 @@ export function PersistentAppShell({ children }: { children: React.ReactNode }) 
     initialized,
     services,
     isSuperAdmin,
+    isMagang,
     hasServicePermission,
     performLogout,
   } = useSessionIdentity({ autoFetch: !isPublicRoute });
+
+  useEffect(() => {
+    if (
+      mounted &&
+      initialized &&
+      isMagang &&
+      isPersistentWorkspaceRoute(pathname)
+    ) {
+      router.replace("/portal-magang");
+    }
+  }, [mounted, initialized, isMagang, pathname, router]);
 
   const [mobileRailOpen, setMobileRailOpen] = useState(false);
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
@@ -95,6 +108,10 @@ export function PersistentAppShell({ children }: { children: React.ReactNode }) 
 
   if (!isPersistentWorkspaceRoute(pathname)) {
     return <PageTransition>{children}</PageTransition>;
+  }
+
+  if (mounted && initialized && isMagang) {
+    return null;
   }
 
   return (

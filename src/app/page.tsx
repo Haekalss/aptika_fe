@@ -62,12 +62,16 @@ export default function Home() {
       await useAuthStore.getState().fetchProfile();
 
       const authState = useAuthStore.getState();
-      const isAdmin =
-        loggedUser?.role === "admin" ||
-        authState.user?.role === "admin" ||
-        authState.isAdminAptika;
+      const resolvedRole = loggedUser?.role || authState.user?.role;
+      const isAdmin = resolvedRole === "admin" || authState.isAdminAptika;
 
-      router.push(isAdmin ? "/admin" : "/dashboard");
+      if (isAdmin) {
+        router.push("/admin");
+      } else if (resolvedRole === "magang") {
+        router.push("/portal-magang");
+      } else {
+        router.push("/dashboard");
+      }
     } catch (err: unknown) {
       const apiErr = err as {
         code?: string;
@@ -151,10 +155,10 @@ export default function Home() {
 
               <div className="mb-5">
                 <h2 className="text-xl sm:text-2xl font-extrabold text-[#0F172A] tracking-tight">
-                  Masuk Pegawai
+                  Masuk Portal
                 </h2>
                 <p className="text-xs text-[#64748B] mt-1">
-                  Gunakan username atau email pegawai Diskominfo Jabar Anda.
+                  Gunakan akun pegawai Diskominfo Jabar atau akun peserta magang Anda.
                 </p>
               </div>
 
@@ -294,10 +298,16 @@ export default function Home() {
             : "opacity-0 scale-[0.98] pointer-events-none"
         }`}
       >
-        <div className="relative w-full max-w-[660px] min-h-[470px] max-h-[80dvh] bg-white text-[#0F172A] rounded-[24px] shadow-[0_24px_60px_rgba(0,0,0,0.35)] overflow-hidden">
+        <div className="relative w-full max-w-[680px] min-h-[530px] max-h-[90dvh] bg-white text-[#0F172A] rounded-[24px] shadow-[0_24px_60px_rgba(0,0,0,0.35)] overflow-hidden">
           <MagangRegistrationPanel
             isOpen={isMagangOpen}
             onBack={() => setIsMagangOpen(false)}
+            onProceedToLogin={(registeredEmail) => {
+              setEmail(registeredEmail);
+              setPassword("");
+              setLoginError("");
+              setIsMagangOpen(false);
+            }}
           />
         </div>
       </div>
