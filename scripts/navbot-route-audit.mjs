@@ -32,6 +32,7 @@ const asJson = process.argv.includes("--json");
 
 /** Halaman statis yang memang tidak perlu ada di registry NavBot, beserta alasannya. */
 const INTENTIONAL_EXCLUSIONS = new Map([
+  ["/portal-magang", "portal peserta magang tidak masuk navigasi NavBot"],
   ["/profile", "alias bahasa Inggris /profil — tidak dipakai untuk navigasi utama"],
   ["/integrasiinteroperabilitas/edit", "form turunan dashboard Integrasi & Interoperabilitas"],
   ["/integrasiinteroperabilitas/input", "form turunan dashboard Integrasi & Interoperabilitas"],

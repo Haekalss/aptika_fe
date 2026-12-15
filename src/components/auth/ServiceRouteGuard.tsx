@@ -39,6 +39,11 @@ export default function ServiceRouteGuard({
       return;
     }
 
+    if (user?.role === "magang") {
+      router.replace("/portal-magang");
+      return;
+    }
+
     // Cek hak akses admin (seluruh admin bidang)
     if (requireAdmin && user?.role !== "admin" && !isAdminAptika) {
       showToast.error("Akses ditolak. Fitur Admin Panel hanya diperuntukkan bagi Administrator.");

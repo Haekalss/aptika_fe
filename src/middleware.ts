@@ -50,5 +50,9 @@ export const config = {
     "/manajementugasdigital/:path*",
     "/admin/:path*",
     "/daftar-aset-ti/:path*",
+    "/portal-magang",
+    "/portal-magang/:path*",
+    "/magang/:path*",
+    "/profile",
   ],
 };

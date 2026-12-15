@@ -65,7 +65,7 @@ const getInitialState = () => {
       services,
       isAdminAptika: Boolean(isAdminAptika),
       loading: false,
-      initialized: Boolean(user && services.length > 0),
+      initialized: Boolean(user && (services.length > 0 || user.role === "magang")),
     };
   } catch {
     return {
@@ -120,7 +120,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         set({ loading: false, initialized: true });
         return false;
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Gagal memuat data /api/me:", err);
       set({
         loading: false,

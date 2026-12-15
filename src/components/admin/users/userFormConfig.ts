@@ -4,11 +4,13 @@ export const ROLE_FILTER_OPTIONS: SelectOption[] = [
   { value: "", label: "Semua Role" },
   { value: "admin", label: "Admin" },
   { value: "user", label: "User" },
+  { value: "magang", label: "Peserta Magang" },
 ];
 
 export const FORM_ROLE_OPTIONS: SelectOption[] = [
   { value: "user", label: "User" },
   { value: "admin", label: "Admin" },
+  { value: "magang", label: "Peserta Magang" },
 ];
 
 export const FORM_STATUS_OPTIONS: SelectOption[] = [

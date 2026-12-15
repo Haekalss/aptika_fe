@@ -96,6 +96,8 @@ export function UsersTable({
                     className={`inline-flex rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase ${
                       user.role === "admin"
                         ? "border-[#CBD5E1] bg-[#EEF3FA] text-[#0E2454]"
+                        : user.role === "magang"
+                          ? "border-[#BBF7D0] bg-[#E7F6EE] text-[#006B37]"
                         : "border-[#CBD5E1] bg-[#F1F5F9] text-[#475569]"
                     }`}
                   >

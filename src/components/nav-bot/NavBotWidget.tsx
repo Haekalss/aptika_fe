@@ -144,7 +144,16 @@ export default function NavBotWidget() {
   });
 
   const hasToken = mounted && Boolean(localStorage.getItem("token"));
-  if (!mounted || !initialized || !user || !hasToken || pathname === "/" || pathname === "/login") {
+  if (
+    !mounted ||
+    !initialized ||
+    !user ||
+    !hasToken ||
+    user.role === "magang" ||
+    pathname === "/" ||
+    pathname === "/login" ||
+    pathname?.startsWith("/portal-magang")
+  ) {
     return null;
   }
 
