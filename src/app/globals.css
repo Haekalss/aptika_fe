@@ -202,12 +202,12 @@ body::-webkit-scrollbar-thumb:hover {
   }
   100% {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
 
 .page-enter-transition {
-  animation: pageEnterFadeSlide 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: pageEnterFadeSlide 0.38s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 @media (prefers-reduced-motion: reduce) {

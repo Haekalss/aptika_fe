@@ -223,7 +223,7 @@ export function MagangRegistrationPanel({
     <section
       aria-label="Formulir Pendaftaran Magang"
       aria-hidden={!isOpen}
-      className={`absolute inset-0 bg-white rounded-[24px] p-5 sm:p-6 flex flex-col justify-between overflow-y-auto scrollbar-hide transition-opacity duration-300 ${
+      className={`w-full h-full max-h-[92dvh] sm:max-h-[90dvh] bg-white rounded-[18px] sm:rounded-[24px] p-3.5 sm:p-6 flex flex-col overflow-hidden transition-opacity duration-300 ${
         isOpen
           ? "opacity-100 pointer-events-auto"
           : "opacity-0 pointer-events-none select-none"
@@ -231,21 +231,21 @@ export function MagangRegistrationPanel({
     >
       {/* Top Header Bar */}
       <div
-        className={`flex items-center justify-between gap-4 pb-3 border-b border-[#E2E8F0] shrink-0 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`flex items-center justify-between gap-3 pb-2.5 sm:pb-3 border-b border-[#E2E8F0] shrink-0 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           isOpen
             ? "translate-y-0 opacity-100 delay-[110ms]"
             : "translate-y-3 opacity-0 delay-0"
         }`}
       >
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-9 h-9 rounded-xl bg-[#DCFCE7] text-[#006B37] flex items-center justify-center shrink-0">
-            <GraduationCap size={19} aria-hidden="true" />
+        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+          <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#DCFCE7] text-[#006B37] flex items-center justify-center shrink-0">
+            <GraduationCap size={17} aria-hidden="true" />
           </div>
           <div className="min-w-0">
-            <h2 className="text-lg font-extrabold text-[#0F172A] tracking-tight truncate">
+            <h2 className="text-base sm:text-lg font-extrabold text-[#0F172A] tracking-tight truncate">
               {success ? "Pendaftaran & Akun Aktif" : "Pendaftaran Magang"}
             </h2>
-            <p className="text-xs text-[#64748B] truncate">
+            <p className="text-[11px] sm:text-xs text-[#64748B] truncate">
               Diskominfo Provinsi Jawa Barat
             </p>
           </div>
@@ -253,13 +253,13 @@ export function MagangRegistrationPanel({
       </div>
 
       {success ? (
-        <div className="flex-1 flex flex-col items-center justify-center text-center py-3 space-y-4">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain flex flex-col items-center justify-center text-center py-4 space-y-4">
           <div className="w-12 h-12 rounded-full bg-[#DCFCE7] text-[#007A42] flex items-center justify-center shrink-0">
             <CheckCircle2 size={26} aria-hidden="true" />
           </div>
 
-          <div className="space-y-1.5 max-w-md">
-            <h3 className="text-lg font-extrabold text-[#0F172A] tracking-tight">
+          <div className="space-y-1.5 max-w-md px-1">
+            <h3 className="text-base sm:text-lg font-extrabold text-[#0F172A] tracking-tight">
               Akun Peserta Magang Berhasil Dibuat
             </h3>
             {registeredInfo && (
@@ -276,27 +276,31 @@ export function MagangRegistrationPanel({
           </div>
 
           {registeredInfo && (
-            <div className="w-full max-w-sm rounded-2xl bg-[#F8FAFC] border border-[#DCE4F0] p-3.5 text-left space-y-1.5">
-              <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="text-[#64748B] font-medium">Email Login</span>
-                <span className="font-bold text-[#0E2454] truncate">
+            <div className="w-full max-w-sm rounded-2xl bg-[#F8FAFC] border border-[#DCE4F0] p-3.5 text-left space-y-2">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-0.5 sm:gap-2 text-xs">
+                <span className="text-[#64748B] font-medium shrink-0">
+                  Email Login
+                </span>
+                <span className="font-bold text-[#0E2454] break-all sm:text-right">
                   {registeredInfo.email}
                 </span>
               </div>
-              <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="text-[#64748B] font-medium">Bidang</span>
-                <span className="font-semibold text-[#0F172A] truncate">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-0.5 sm:gap-2 text-xs">
+                <span className="text-[#64748B] font-medium shrink-0">
+                  Bidang
+                </span>
+                <span className="font-semibold text-[#0F172A] break-words sm:text-right">
                   {registeredInfo.bidangLabel}
                 </span>
               </div>
             </div>
           )}
 
-          <div className="pt-1 flex flex-wrap items-center justify-center gap-2.5 w-full">
+          <div className="pt-1 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5 w-full max-w-sm sm:max-w-none">
             <button
               type="button"
               onClick={handleProceedLogin}
-              className="px-5 min-h-[44px] bg-[#0E2454] hover:bg-[#1B3B82] text-white font-bold text-xs sm:text-sm rounded-xl shadow-[0_6px_16px_rgba(14,36,84,0.22)] transition-colors cursor-pointer inline-flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B3B82] focus-visible:ring-offset-2"
+              className="w-full sm:w-auto px-5 min-h-[44px] bg-[#0E2454] hover:bg-[#1B3B82] text-white font-bold text-xs sm:text-sm rounded-xl shadow-[0_6px_16px_rgba(14,36,84,0.22)] transition-colors cursor-pointer inline-flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B3B82] focus-visible:ring-offset-2"
             >
               <LogIn size={16} aria-hidden="true" className="text-[#FACC15]" />
               <span>Masuk untuk Cetak NDA</span>
@@ -305,7 +309,7 @@ export function MagangRegistrationPanel({
             <button
               type="button"
               onClick={handleBack}
-              className="px-5 min-h-[44px] bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#334155] font-semibold text-xs sm:text-sm rounded-xl transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B3B82]"
+              className="w-full sm:w-auto px-5 min-h-[44px] bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#334155] font-semibold text-xs sm:text-sm rounded-xl transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B3B82]"
             >
               Tutup
             </button>
@@ -314,8 +318,9 @@ export function MagangRegistrationPanel({
       ) : (
         <form
           onSubmit={handleSubmit}
-          className="flex-1 flex flex-col justify-between pt-3.5 gap-3"
+          className="flex-1 min-h-0 flex flex-col pt-3.5"
         >
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-3 pr-0.5 pb-3">
           {error && (
             <div
               role="alert"
@@ -354,7 +359,7 @@ export function MagangRegistrationPanel({
                 onChange={(e) =>
                   setFormData({ ...formData, nama: e.target.value })
                 }
-                className="w-full h-10 border border-[#CBD5E1] rounded-xl px-3 text-sm text-[#0F172A] focus:border-[#1B3B82] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1B3B82]/20"
+                className="w-full h-9 sm:h-10 border border-[#CBD5E1] rounded-xl px-3 text-xs sm:text-sm text-[#0F172A] focus:border-[#1B3B82] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1B3B82]/20"
                 placeholder="Nama lengkap Anda"
               />
             </div>
@@ -376,7 +381,7 @@ export function MagangRegistrationPanel({
                 onChange={(e) =>
                   setFormData({ ...formData, email: e.target.value })
                 }
-                className="w-full h-10 border border-[#CBD5E1] rounded-xl px-3 text-sm text-[#0F172A] focus:border-[#1B3B82] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1B3B82]/20"
+                className="w-full h-9 sm:h-10 border border-[#CBD5E1] rounded-xl px-3 text-xs sm:text-sm text-[#0F172A] focus:border-[#1B3B82] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1B3B82]/20"
                 placeholder="email@kampus.ac.id"
               />
             </div>
@@ -410,7 +415,7 @@ export function MagangRegistrationPanel({
                   onChange={(e) =>
                     setFormData({ ...formData, password: e.target.value })
                   }
-                  className="w-full h-10 border border-[#CBD5E1] rounded-xl pl-3 pr-10 text-sm text-[#0F172A] focus:border-[#1B3B82] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1B3B82]/20"
+                  className="w-full h-9 sm:h-10 border border-[#CBD5E1] rounded-xl pl-3 pr-9 text-xs sm:text-sm text-[#0F172A] focus:border-[#1B3B82] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1B3B82]/20"
                   placeholder="Buat kata sandi"
                 />
                 <button
@@ -420,7 +425,7 @@ export function MagangRegistrationPanel({
                   aria-label={
                     showPass ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"
                   }
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg text-[#64748B] hover:text-[#0F172A] flex items-center justify-center cursor-pointer"
+                  className="absolute right-1 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg text-[#64748B] hover:text-[#0F172A] flex items-center justify-center cursor-pointer"
                 >
                   {showPass ? <EyeOff size={15} /> : <Eye size={15} />}
                 </button>
@@ -443,7 +448,7 @@ export function MagangRegistrationPanel({
                 onChange={(e) =>
                   setFormData({ ...formData, nama_kampus: e.target.value })
                 }
-                className="w-full h-10 border border-[#CBD5E1] rounded-xl px-3 text-sm text-[#0F172A] focus:border-[#1B3B82] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1B3B82]/20"
+                className="w-full h-9 sm:h-10 border border-[#CBD5E1] rounded-xl px-3 text-xs sm:text-sm text-[#0F172A] focus:border-[#1B3B82] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1B3B82]/20"
                 placeholder="Perguruan tinggi / sekolah"
               />
             </div>
@@ -503,7 +508,7 @@ export function MagangRegistrationPanel({
                     tgl_mulai_magang: e.target.value,
                   })
                 }
-                className="w-full h-10 border border-[#CBD5E1] rounded-xl px-3 text-sm text-[#0F172A] focus:border-[#1B3B82] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1B3B82]/20"
+                className="w-full h-9 sm:h-10 border border-[#CBD5E1] rounded-xl px-3 text-xs sm:text-sm text-[#0F172A] focus:border-[#1B3B82] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1B3B82]/20"
               />
             </div>
 
@@ -526,7 +531,7 @@ export function MagangRegistrationPanel({
                     tgl_selesai_magang: e.target.value,
                   })
                 }
-                className="w-full h-10 border border-[#CBD5E1] rounded-xl px-3 text-sm text-[#0F172A] focus:border-[#1B3B82] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1B3B82]/20"
+                className="w-full h-9 sm:h-10 border border-[#CBD5E1] rounded-xl px-3 text-xs sm:text-sm text-[#0F172A] focus:border-[#1B3B82] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1B3B82]/20"
               />
             </div>
           </div>
@@ -554,7 +559,7 @@ export function MagangRegistrationPanel({
                 required
                 tabIndex={isOpen ? 0 : -1}
                 onChange={(e) => setCvFile(e.target.files?.[0] || null)}
-                className="w-full h-10 text-xs text-[#475569] file:mr-3 file:h-full file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[#EFF6FF] file:text-[#1B3B82] hover:file:bg-[#DBEAFE] transition-colors cursor-pointer border border-[#CBD5E1] rounded-xl p-1"
+                className="w-full h-9 sm:h-10 text-xs text-[#475569] file:mr-2.5 file:h-full file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-[#EFF6FF] file:text-[#1B3B82] hover:file:bg-[#DBEAFE] transition-colors cursor-pointer border border-[#CBD5E1] rounded-xl p-1"
               />
             </div>
 
@@ -563,7 +568,7 @@ export function MagangRegistrationPanel({
                 Status Periode
               </span>
               <div
-                className={`w-full h-10 flex items-center rounded-xl px-3 text-xs font-semibold border ${
+                className={`w-full h-9 sm:h-10 flex items-center rounded-xl px-3 text-xs font-semibold border ${
                   currentStatus === "Sedang magang"
                     ? "bg-[#EFF6FF] text-[#1B3B82] border-[#93C5FD]"
                     : currentStatus === "Selesai magang"
@@ -598,14 +603,15 @@ export function MagangRegistrationPanel({
               onChange={(e) =>
                 setFormData({ ...formData, keterangan: e.target.value })
               }
-              className="w-full h-10 border border-[#CBD5E1] rounded-xl px-3 text-sm text-[#0F172A] focus:border-[#1B3B82] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1B3B82]/20"
+              className="w-full h-9 sm:h-10 border border-[#CBD5E1] rounded-xl px-3 text-xs sm:text-sm text-[#0F172A] focus:border-[#1B3B82] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1B3B82]/20"
               placeholder="Catatan tambahan atau program studi"
             />
+          </div>
           </div>
 
           {/* Footer Action */}
           <div
-            className={`flex items-center justify-end gap-2.5 pt-2.5 border-t border-[#E2E8F0] transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            className={`shrink-0 grid grid-cols-2 sm:flex sm:items-center sm:justify-end gap-2 sm:gap-2.5 pt-2.5 sm:pt-3 border-t border-[#E2E8F0] transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
               isOpen
                 ? "translate-y-0 opacity-100 delay-[440ms]"
                 : "translate-y-4 opacity-0 delay-0"
@@ -615,7 +621,7 @@ export function MagangRegistrationPanel({
               type="button"
               onClick={handleBack}
               tabIndex={isOpen ? 0 : -1}
-              className="px-5 h-10 bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#334155] text-xs font-semibold rounded-xl transition-colors cursor-pointer"
+              className="px-4 h-9 sm:h-10 bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#334155] text-xs font-semibold rounded-xl transition-colors cursor-pointer"
             >
               Batal
             </button>
@@ -623,7 +629,7 @@ export function MagangRegistrationPanel({
               type="submit"
               disabled={submitting}
               tabIndex={isOpen ? 0 : -1}
-              className="px-6 h-10 bg-[#1B3B82] hover:bg-[#142C61] text-white text-xs font-semibold rounded-xl shadow-[0_6px_16px_rgba(27,59,130,0.24)] transition-all disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer flex items-center gap-2"
+              className="px-4 sm:px-6 h-9 sm:h-10 bg-[#1B3B82] hover:bg-[#142C61] text-white text-xs font-semibold rounded-xl shadow-[0_6px_16px_rgba(27,59,130,0.24)] transition-all disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center gap-1.5"
             >
               {submitting ? "Membuat Akun..." : "Daftar & Buat Akun"}
             </button>
