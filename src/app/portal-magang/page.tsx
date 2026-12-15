@@ -4,20 +4,25 @@ import React, { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
+  Award,
   Building2,
   CalendarDays,
   CheckCircle2,
+  ChevronRight,
   Clock,
   ExternalLink,
   FileCheck2,
   FileText,
-  GraduationCap,
+  LayoutDashboard,
+  Lock,
   LogOut,
+  Menu,
   Printer,
   RefreshCw,
   ShieldCheck,
   Upload,
   User,
+  X,
 } from "lucide-react";
 import {
   AptikaBrandMark,
@@ -31,6 +36,11 @@ import {
   uploadMyPortalNda,
 } from "@/services/api";
 import { useAuthStore } from "@/store/useAuthStore";
+import {
+  formatCertificatePeriod,
+  isMagangCertificateEligible,
+  printMagangCertificate,
+} from "@/utils/magangCertificatePrint";
 import {
   formatIndonesianTimestamp,
   printMagangNda,
@@ -56,6 +66,17 @@ interface PortalMagangProfile {
     name: string;
   } | null;
 }
+
+type PortalTab = "dashboard" | "profil";
+
+const PORTAL_NAV_ITEMS: {
+  id: PortalTab;
+  label: string;
+  icon: React.ElementType;
+}[] = [
+  { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { id: "profil", label: "Data Pendaftaran", icon: User },
+];
 
 const INDONESIAN_MONTHS = [
   "Januari",
@@ -96,6 +117,65 @@ function getStatusBadgeClass(status: string): string {
   return "bg-[#FEF3C7] text-[#92400E] border-[#FDE68A]";
 }
 
+function formatClockParts(now: Date) {
+  const dateStr = now.toLocaleDateString("id-ID", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+  const hh = String(now.getHours()).padStart(2, "0");
+  const mm = String(now.getMinutes()).padStart(2, "0");
+  return { dateStr, timeStr: `${hh}:${mm} WIB` };
+}
+
+function PortalLiveClock() {
+  const [clock, setClock] = useState<{
+    dateStr: string;
+    timeStr: string;
+  } | null>(null);
+
+  useEffect(() => {
+    const tick = () => setClock(formatClockParts(new Date()));
+    tick();
+    const timer = window.setInterval(tick, 15000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  if (!clock) {
+    return (
+      <span className="inline-flex items-center gap-2 text-xs font-medium text-[#CBD5E1]">
+        <CalendarDays size={14} aria-hidden="true" className="text-[#93C5FD]" />
+        <span>Memuat waktu...</span>
+      </span>
+    );
+  }
+
+  return (
+    <span className="inline-flex items-center gap-2.5 min-w-0 text-xs sm:text-[13px]">
+      <span className="inline-flex items-center gap-1.5 font-medium text-[#E2E8F0] truncate">
+        <CalendarDays
+          size={14}
+          aria-hidden="true"
+          className="text-[#93C5FD] shrink-0"
+        />
+        <span className="truncate">{clock.dateStr}</span>
+      </span>
+      <span aria-hidden="true" className="hidden sm:inline text-white/30">
+        |
+      </span>
+      <span className="hidden sm:inline-flex items-center gap-1.5 font-bold text-white tabular-nums shrink-0">
+        <Clock
+          size={13}
+          aria-hidden="true"
+          className="text-[#FACC15] shrink-0"
+        />
+        <span>{clock.timeStr}</span>
+      </span>
+    </span>
+  );
+}
+
 export default function PortalMagangPage() {
   const router = useRouter();
   const {
@@ -103,17 +183,19 @@ export default function PortalMagangPage() {
     initialized,
     isAdmin,
     isMagang,
-    fullName,
     performLogout,
   } = useSessionIdentity({ autoFetch: true });
   const authUser = useAuthStore((s) => s.user);
+
+  const [activeTab, setActiveTab] = useState<PortalTab>("dashboard");
+  const [mobileOpen, setMobileOpen] = useState(false);
 
   const [profile, setProfile] = useState<PortalMagangProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
 
-  const [ndaNotice, setNdaNotice] = useState<{
+  const [docNotice, setDocNotice] = useState<{
     type: "info" | "success" | "error";
     text: string;
   } | null>(null);
@@ -140,6 +222,15 @@ export default function PortalMagangPage() {
       router.replace("/dashboard");
     }
   }, [mounted, initialized, isAdmin, isMagang, authUser, router]);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [mobileOpen]);
 
   useEffect(() => {
     if (!mounted || !initialized || !isMagang) return;
@@ -191,7 +282,7 @@ export default function PortalMagangPage() {
     });
 
     if (!result.ok) {
-      setNdaNotice({
+      setDocNotice({
         type: "error",
         text:
           result.error ||
@@ -200,23 +291,61 @@ export default function PortalMagangPage() {
       return;
     }
 
-    setNdaNotice({
+    setDocNotice({
       type: "info",
-      text: `Jendela cetak NDA (${result.nomorSurat}) telah dibuka sesuai data pendaftaran Anda.`,
+      text: `Jendela cetak NDA (${result.nomorSurat}) telah dibuka.`,
+    });
+  };
+
+  const certificateEligible = profile
+    ? isMagangCertificateEligible(profile.tgl_selesai, profile.sertifikat)
+    : false;
+
+  const handlePrintCertificate = () => {
+    if (!profile) return;
+    if (!certificateEligible) {
+      setDocNotice({
+        type: "error",
+        text: `Sertifikat baru dapat dicetak mulai ${formatDateId(
+          profile.tgl_selesai
+        )}.`,
+      });
+      return;
+    }
+
+    const result = printMagangCertificate({
+      nama: profile.nama,
+      tglMulai: profile.tgl_mulai,
+      tglSelesai: profile.tgl_selesai,
+    });
+
+    if (!result.ok) {
+      setDocNotice({
+        type: "error",
+        text:
+          result.error ||
+          "Gagal membuka jendela cetak sertifikat. Izinkan pop-up pada browser Anda.",
+      });
+      return;
+    }
+
+    setDocNotice({
+      type: "success",
+      text: "Jendela cetak Sertifikat Selesai Magang (A4 Landscape) telah dibuka.",
     });
   };
 
   const handleUploadNda = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!ndaFile) {
-      setNdaNotice({
+      setDocNotice({
         type: "error",
-        text: "Pilih file PDF dokumen NDA yang sudah ditandatangani terlebih dahulu.",
+        text: "Pilih file PDF dokumen NDA bertanda tangan terlebih dahulu.",
       });
       return;
     }
     if (ndaFile.size > 10 * 1024 * 1024) {
-      setNdaNotice({
+      setDocNotice({
         type: "error",
         text: "Ukuran file NDA tidak boleh melebihi 10MB.",
       });
@@ -224,22 +353,22 @@ export default function PortalMagangPage() {
     }
 
     setUploadingNda(true);
-    setNdaNotice(null);
+    setDocNotice(null);
     try {
       const res = await uploadMyPortalNda(ndaFile);
       if (res?.data) {
         setProfile(res.data);
       }
       setNdaFile(null);
-      setNdaNotice({
+      setDocNotice({
         type: "success",
-        text: "Dokumen NDA bertanda tangan berhasil diunggah dan tersimpan.",
+        text: "Dokumen NDA bertanda tangan berhasil diunggah.",
       });
     } catch (err: unknown) {
       const msg =
         (err as { response?: { data?: { message?: string } } })?.response?.data
           ?.message || "Gagal mengunggah file NDA. Pastikan format file PDF.";
-      setNdaNotice({ type: "error", text: msg });
+      setDocNotice({ type: "error", text: msg });
     } finally {
       setUploadingNda(false);
     }
@@ -262,366 +391,539 @@ export default function PortalMagangPage() {
   }
 
   return (
-    <div className="min-h-dvh w-full flex flex-col bg-[#0E2454] text-[#0F172A]">
+    <div className="min-h-dvh w-full overflow-x-clip flex flex-col bg-[#0E2454] text-[#0F172A]">
       <TriColorBar className="sticky top-0 z-50 print:hidden" />
 
-      {/* Header Bar Portal Magang */}
-      <header className="sticky top-[3px] z-30 bg-[#0E2454] text-white border-b border-white/10 print:hidden">
-        <div className="max-w-[1160px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5 min-w-0">
-            <AptikaBrandMark variant="sidebar" />
-            <span
-              aria-hidden="true"
-              className="hidden sm:inline-block h-6 w-px bg-white/15"
-            />
-            <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-bold text-[#FACC15] tracking-wide">
-              <GraduationCap size={13} aria-hidden="true" />
-              <span>Portal Peserta Magang</span>
-            </span>
-          </div>
+      <div className="flex-1 min-h-0 w-full flex bg-[#0E2454]">
+        {/* Mobile Backdrop */}
+        {mobileOpen && (
+          <div
+            className="fixed inset-0 z-40 bg-slate-950/50 backdrop-blur-[2px] lg:hidden print:hidden"
+            onClick={() => setMobileOpen(false)}
+          />
+        )}
 
-          <div className="flex items-center gap-2.5 shrink-0">
-            <div className="hidden md:flex flex-col text-right mr-1">
-              <span className="text-xs font-bold text-white leading-tight">
-                {fullName}
-              </span>
-              <span className="text-[11px] text-[#93C5FD] leading-tight">
-                {authUser?.email || "Peserta Magang"}
-              </span>
-            </div>
+        {/* Sidebar Peserta Magang */}
+        <aside
+          aria-label="Navigasi Portal Peserta Magang"
+          className={`fixed inset-y-0 left-0 z-50 w-[min(280px,85vw)] lg:w-[256px] bg-[#0E2454] text-white flex flex-col pb-[env(safe-area-inset-bottom)] lg:pb-0 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] lg:sticky lg:top-[3px] lg:h-[calc(100dvh-3px)] lg:translate-x-0 shrink-0 print:hidden ${
+            mobileOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full"
+          }`}
+        >
+          <TriColorBar className="lg:hidden" />
 
+          {/* Brand Header */}
+          <div className="px-5 h-14 flex items-center justify-between gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => setLogoutModalOpen(true)}
-              className="inline-flex items-center gap-2 min-h-[40px] px-3.5 rounded-xl bg-white/10 hover:bg-red-500/90 border border-white/15 text-xs font-bold text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FACC15]"
+              onClick={() => {
+                setActiveTab("dashboard");
+                setMobileOpen(false);
+              }}
+              className="min-w-0 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FACC15] rounded-xl"
             >
-              <LogOut size={14} aria-hidden="true" />
+              <AptikaBrandMark variant="sidebar" />
+            </button>
+
+            {mobileOpen && (
+              <button
+                type="button"
+                onClick={() => setMobileOpen(false)}
+                aria-label="Tutup menu navigasi"
+                className="lg:hidden w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FACC15]"
+              >
+                <X size={17} aria-hidden="true" />
+              </button>
+            )}
+          </div>
+
+          {/* Navigation Menu */}
+          <nav className="flex-1 min-h-0 overflow-y-auto overscroll-contain sidebar-scroll px-3.5 py-5">
+            <p className="px-3.5 mb-2 text-[10px] font-bold uppercase tracking-[0.12em] text-[#93C5FD]">
+              Portal Magang
+            </p>
+            <ul className="space-y-1">
+              {PORTAL_NAV_ITEMS.map((item) => {
+                const Icon = item.icon;
+                const isActive = activeTab === item.id;
+                return (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      aria-current={isActive ? "page" : undefined}
+                      onClick={() => {
+                        setActiveTab(item.id);
+                        setDocNotice(null);
+                        setMobileOpen(false);
+                      }}
+                      className={`w-full min-h-[44px] px-3.5 rounded-xl text-[13px] flex items-center gap-3 transition-colors duration-150 cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FACC15] ${
+                        isActive
+                          ? "bg-white text-[#0E2454] font-bold shadow-sm"
+                          : "text-[#E2E8F0] hover:bg-white/10 hover:text-white font-medium"
+                      }`}
+                    >
+                      <Icon
+                        size={17}
+                        aria-hidden="true"
+                        className={`shrink-0 transition-colors duration-150 ${
+                          isActive ? "text-[#1B3B82]" : "text-[#93C5FD]"
+                        }`}
+                      />
+                      <span className="truncate">{item.label}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+
+          {/* Bottom Action: Logout */}
+          <div className="p-3.5 border-t border-white/10 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setMobileOpen(false);
+                setLogoutModalOpen(true);
+              }}
+              className="group w-full min-h-[44px] px-2.5 rounded-xl hover:bg-white/10 active:scale-[0.99] text-[#E2E8F0] hover:text-white text-[13px] font-medium flex items-center gap-3 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300"
+            >
+              <span className="w-8 h-8 rounded-lg bg-red-500/15 text-red-400 group-hover:bg-red-500 group-hover:text-white flex items-center justify-center shrink-0 transition-colors">
+                <LogOut size={15} aria-hidden="true" />
+              </span>
               <span>Keluar</span>
             </button>
           </div>
-        </div>
-      </header>
+        </aside>
 
-      {/* Main Workspace Canvas */}
-      <div className="flex-1 bg-[#EEF2F7]">
-        <main className="max-w-[1160px] w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
-          {/* Welcome Strip */}
-          <SurfaceCard className="border-[#DCE4F0] shadow-[0_6px_22px_rgba(14,36,84,0.06)] p-5 sm:p-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="min-w-0">
-                <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#1B3B82]">
-                  Layanan Magang Diskominfo Provinsi Jawa Barat
-                </p>
-                <h1 className="text-xl sm:text-2xl font-extrabold text-[#0E2454] tracking-tight mt-1">
-                  Selamat Datang, {profile?.nama || fullName}
-                </h1>
-                <p className="text-xs sm:text-sm text-[#526077] mt-1">
-                  Pantau status pendaftaran magang Anda, cetak dokumen NDA resmi,
-                  dan unggah kembali salinan yang telah ditandatangani.
-                </p>
-              </div>
-
-              {profile && (
-                <span
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border text-xs font-extrabold shrink-0 w-fit ${getStatusBadgeClass(
-                    profile.status_magang
-                  )}`}
+        {/* Right Main Column */}
+        <div className="flex-1 min-w-0 flex flex-col bg-[#0E2454]">
+          {/* Sticky TopBar */}
+          <header className="sticky top-[3px] z-30 bg-[#0E2454] text-white print:hidden">
+            <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-7 h-12 sm:h-14 flex items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+                <button
+                  type="button"
+                  onClick={() => setMobileOpen(true)}
+                  aria-label="Buka menu navigasi"
+                  className="lg:hidden h-8 px-2.5 rounded-lg bg-white/10 hover:bg-white/20 text-white inline-flex items-center justify-center gap-1.5 text-[11px] font-bold shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FACC15]"
                 >
-                  <Clock size={13} aria-hidden="true" />
-                  <span>{profile.status_magang}</span>
-                </span>
-              )}
-            </div>
-          </SurfaceCard>
+                  <Menu size={15} aria-hidden="true" />
+                  <span>Menu</span>
+                </button>
 
-          {loading ? (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-              <div className="lg:col-span-7 h-[320px] rounded-2xl bg-white border border-[#DCE4F0] animate-pulse" />
-              <div className="lg:col-span-5 h-[320px] rounded-2xl bg-white border border-[#DCE4F0] animate-pulse" />
-            </div>
-          ) : error ? (
-            <SurfaceCard className="border-[#FECACA] bg-[#FEF2F2] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="flex items-start gap-3">
-                <AlertCircle
-                  size={20}
-                  aria-hidden="true"
-                  className="text-[#B91C1C] shrink-0 mt-0.5"
-                />
-                <div>
-                  <h2 className="text-sm font-extrabold text-[#991B1B]">
-                    Gagal Memuat Data Magang
-                  </h2>
-                  <p className="text-xs text-[#B91C1C] mt-1">{error}</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={handleReload}
-                className="inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-xl bg-white border border-[#FECACA] text-[#991B1B] hover:bg-[#FEE2E2] text-xs font-bold cursor-pointer shrink-0 transition-colors"
-              >
-                <RefreshCw size={14} aria-hidden="true" />
-                <span>Muat Ulang</span>
-              </button>
-            </SurfaceCard>
-          ) : profile ? (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-              {/* Left Column: Detail Pendaftaran */}
-              <SurfaceCard className="lg:col-span-7 border-[#DCE4F0] shadow-[0_6px_22px_rgba(14,36,84,0.06)] overflow-hidden">
-                <div className="px-5 py-4 border-b border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5">
-                    <span className="w-8 h-8 rounded-xl bg-[#EEF3FA] text-[#0E2454] flex items-center justify-center">
-                      <User size={16} aria-hidden="true" />
-                    </span>
-                    <div>
-                      <h2 className="text-sm font-extrabold text-[#0E2454]">
-                        Informasi Pendaftaran Magang
-                      </h2>
-                      <p className="text-[11px] text-[#526077]">
-                        Nomor Registrasi #{profile.id}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                  <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#526077]">
-                      Nama Lengkap
-                    </p>
-                    <p className="font-bold text-[#0F172A] mt-1">
-                      {profile.nama}
-                    </p>
-                  </div>
-
-                  <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#526077]">
-                      Email Akun
-                    </p>
-                    <p className="font-bold text-[#0F172A] mt-1 break-all">
-                      {profile.email || authUser?.email || "-"}
-                    </p>
-                  </div>
-
-                  <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#526077]">
-                      Asal Kampus / Sekolah
-                    </p>
-                    <p className="font-bold text-[#0F172A] mt-1">
-                      {profile.nama_kampus}
-                    </p>
-                  </div>
-
-                  <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#526077] flex items-center gap-1">
-                      <Building2 size={11} aria-hidden="true" />
-                      <span>Bidang Tujuan</span>
-                    </p>
-                    <p className="font-bold text-[#0E2454] mt-1">
-                      {profile.bidang
-                        ? `${profile.bidang.name} (${profile.bidang.code})`
-                        : "-"}
-                    </p>
-                  </div>
-
-                  <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#526077] flex items-center gap-1">
-                      <CalendarDays size={11} aria-hidden="true" />
-                      <span>Periode Magang</span>
-                    </p>
-                    <p className="font-bold text-[#0F172A] mt-1 tabular-nums">
-                      {formatDateId(profile.tgl_mulai)} s.d.{" "}
-                      {formatDateId(profile.tgl_selesai)}
-                    </p>
-                  </div>
-
-                  <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#526077]">
-                      Terdaftar Pada
-                    </p>
-                    <p className="font-bold text-[#0F172A] mt-1 tabular-nums">
-                      {profile.created_at
-                        ? formatIndonesianTimestamp(profile.created_at)
-                        : "-"}
-                    </p>
-                  </div>
-
-                  {profile.keterangan && (
-                    <div className="sm:col-span-2 p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-[#526077]">
-                        Keterangan Tambahan
-                      </p>
-                      <p className="font-medium text-[#334155] mt-1">
-                        {profile.keterangan}
-                      </p>
-                    </div>
-                  )}
-
-                  {profile.cv_magang && (
-                    <div className="sm:col-span-2 pt-1">
-                      <a
-                        href={profile.cv_magang}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-2 min-h-[38px] px-3.5 rounded-xl bg-[#EEF3FA] hover:bg-[#DCE4F0] text-[#0E2454] text-xs font-bold transition-colors"
+                <nav
+                  aria-label="Lokasi dan waktu"
+                  className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1 text-[11px] sm:text-[13px]"
+                >
+                  {activeTab === "profil" ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab("dashboard")}
+                        className="font-semibold text-[#93C5FD] hover:text-white transition-colors truncate cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FACC15] rounded"
                       >
-                        <FileText size={14} aria-hidden="true" />
-                        <span>Lihat Berkas CV Terdaftar</span>
-                        <ExternalLink size={12} aria-hidden="true" />
-                      </a>
-                    </div>
-                  )}
-                </div>
-              </SurfaceCard>
-
-              {/* Right Column: Cetak & Upload Dokumen NDA */}
-              <SurfaceCard className="lg:col-span-5 border-[#DCE4F0] shadow-[0_6px_22px_rgba(14,36,84,0.06)] overflow-hidden">
-                <div className="px-5 py-4 border-b border-[#E2E8F0] bg-[#0E2454] text-white flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5">
-                    <span className="w-8 h-8 rounded-xl bg-white/12 text-[#FACC15] flex items-center justify-center">
-                      <ShieldCheck size={17} aria-hidden="true" />
-                    </span>
-                    <div>
-                      <h2 className="text-sm font-extrabold">
-                        Dokumen NDA Peserta
-                      </h2>
-                      <p className="text-[11px] text-[#CBD5E1]">
-                        Perjanjian Larangan Pengungkapan & Kerahasiaan
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="p-5 space-y-4">
-                  {/* Status NDA */}
-                  <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-[#526077]">
-                        Status Berkas NDA
-                      </p>
-                      <p className="text-xs font-bold text-[#0F172A] mt-0.5">
-                        {profile.nda_file
-                          ? "NDA Bertanda Tangan Tersimpan"
-                          : "Belum Mengunggah NDA"}
-                      </p>
-                    </div>
-                    <span
-                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border shrink-0 ${
-                        profile.nda_file
-                          ? "bg-[#E7F6EE] text-[#006B37] border-[#BBF7D0]"
-                          : "bg-[#FEF3C7] text-[#92400E] border-[#FDE68A]"
-                      }`}
-                    >
-                      {profile.nda_file ? (
-                        <CheckCircle2 size={12} aria-hidden="true" />
-                      ) : (
-                        <Clock size={12} aria-hidden="true" />
-                      )}
-                      <span>
-                        {profile.nda_file ? "Lengkap" : "Perlu Cetak"}
+                        Portal Magang
+                      </button>
+                      <ChevronRight
+                        size={13}
+                        aria-hidden="true"
+                        className="text-white/40 shrink-0"
+                      />
+                      <span className="font-bold text-white truncate">
+                        Data Pendaftaran
                       </span>
-                    </span>
-                  </div>
+                    </>
+                  ) : (
+                    <PortalLiveClock />
+                  )}
+                </nav>
+              </div>
+            </div>
 
-                  {ndaNotice && (
+            {/* Inverted concave corner fillet */}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none hidden lg:block absolute -bottom-6 left-0 w-6 h-6 bg-[#0E2454]"
+              style={{
+                maskImage:
+                  "radial-gradient(circle 24px at 100% 100%, transparent 23.5px, black 24px)",
+                WebkitMaskImage:
+                  "radial-gradient(circle 24px at 100% 100%, transparent 23.5px, black 24px)",
+              }}
+            />
+          </header>
+
+          {/* Curved Workspace Canvas */}
+          <div className="flex-1 min-w-0 bg-[#EEF2F7] text-[#0F172A] rounded-t-[18px] lg:rounded-t-none lg:rounded-tl-[24px] shadow-[inset_0_1px_0_rgba(255,255,255,0.75)]">
+            <main className="px-3 sm:px-6 lg:px-7 py-3.5 sm:py-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] max-w-[1360px] w-full mx-auto space-y-3.5 sm:space-y-5">
+              {loading ? (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                  <div className="h-[320px] rounded-2xl bg-white border border-[#DCE4F0] animate-pulse" />
+                  <div className="h-[320px] rounded-2xl bg-white border border-[#DCE4F0] animate-pulse" />
+                </div>
+              ) : error ? (
+                <SurfaceCard className="border-[#FECACA] bg-[#FEF2F2] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="flex items-start gap-3">
+                    <AlertCircle
+                      size={20}
+                      aria-hidden="true"
+                      className="text-[#B91C1C] shrink-0 mt-0.5"
+                    />
+                    <div>
+                      <h2 className="text-sm font-extrabold text-[#991B1B]">
+                        Gagal Memuat Data Magang
+                      </h2>
+                      <p className="text-xs text-[#B91C1C] mt-1">{error}</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleReload}
+                    className="inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-xl bg-white border border-[#FECACA] text-[#991B1B] hover:bg-[#FEE2E2] text-xs font-bold cursor-pointer shrink-0 transition-colors"
+                  >
+                    <RefreshCw size={14} aria-hidden="true" />
+                    <span>Muat Ulang</span>
+                  </button>
+                </SurfaceCard>
+              ) : !profile ? (
+                <SurfaceCard className="border-[#DCE4F0] p-10 text-center space-y-2">
+                  <p className="text-sm font-bold text-[#0E2454]">
+                    Data Pendaftaran Magang Belum Ditemukan
+                  </p>
+                  <p className="text-xs text-[#526077]">
+                    Hubungi pembimbing lapangan atau Administrator Bidang APTIKA
+                    bila akun ini belum tertaut dengan data pendaftaran magang.
+                  </p>
+                </SurfaceCard>
+              ) : (
+                <>
+                  {docNotice && (
                     <div
-                      role={ndaNotice.type === "error" ? "alert" : "status"}
-                      className={`rounded-xl px-3.5 py-2.5 text-xs font-medium border ${
-                        ndaNotice.type === "error"
+                      role={docNotice.type === "error" ? "alert" : "status"}
+                      className={`rounded-2xl px-4 py-3 text-xs font-semibold border flex items-center justify-between gap-3 ${
+                        docNotice.type === "error"
                           ? "bg-[#FEF2F2] border-[#FECACA] text-[#B91C1C]"
-                          : ndaNotice.type === "success"
+                          : docNotice.type === "success"
                           ? "bg-[#E7F6EE] border-[#BBF7D0] text-[#006B37]"
                           : "bg-[#EEF3FA] border-[#CBD5E1] text-[#0E2454]"
                       }`}
                     >
-                      {ndaNotice.text}
+                      <span>{docNotice.text}</span>
+                      <button
+                        type="button"
+                        onClick={() => setDocNotice(null)}
+                        aria-label="Tutup notifikasi"
+                        className="p-1 rounded-lg hover:bg-black/5 cursor-pointer shrink-0"
+                      >
+                        <X size={14} aria-hidden="true" />
+                      </button>
                     </div>
                   )}
 
-                  {/* Step 1: Print NDA */}
-                  <div className="space-y-2">
-                    <p className="text-xs font-bold text-[#0E2454]">
-                      1. Cetak Dokumen NDA Resmi
-                    </p>
-                    <p className="text-[11px] text-[#526077] leading-relaxed">
-                      Cetak surat perjanjian NDA otomatis sesuai data diri dan
-                      tanggal pendaftaran Anda, lalu tandatangani di atas
-                      materai/sesuai ketentuan.
-                    </p>
-                    <button
-                      type="button"
-                      onClick={handlePrintNda}
-                      className="w-full min-h-[44px] px-4 rounded-xl bg-[#0E2454] hover:bg-[#1B3B82] text-white text-xs font-bold shadow-[0_6px_16px_rgba(14,36,84,0.2)] inline-flex items-center justify-center gap-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B3B82]"
-                    >
-                      <Printer
-                        size={16}
-                        aria-hidden="true"
-                        className="text-[#FACC15]"
-                      />
-                      <span>Cetak Dokumen NDA</span>
-                    </button>
-                  </div>
+                  {/* VIEW 1: DASHBOARD (Fokus 2 Dokumen Utama — Zero Redundancy) */}
+                  {activeTab === "dashboard" && (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-5 items-stretch">
+                      {/* Card 1: Dokumen NDA */}
+                      <SurfaceCard className="border-[#DCE4F0] shadow-[0_6px_22px_rgba(14,36,84,0.06)] overflow-hidden flex flex-col">
+                        <div className="px-3.5 sm:px-5 py-3 sm:py-4 border-b border-[#E2E8F0] bg-[#F8FAFC] flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                            <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#EEF3FA] text-[#0E2454] flex items-center justify-center shrink-0">
+                              <ShieldCheck size={16} aria-hidden="true" />
+                            </span>
+                            <div className="min-w-0">
+                              <h1 className="text-[13px] sm:text-sm font-extrabold text-[#0E2454] truncate">
+                                Surat Perjanjian NDA
+                              </h1>
+                              <p className="text-[10.5px] sm:text-[11px] text-[#526077] truncate">
+                                Perjanjian Larangan Pengungkapan & Kerahasiaan
+                              </p>
+                            </div>
+                          </div>
+                          <span
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full text-[10.5px] sm:text-[11px] font-bold border shrink-0 ${
+                              profile.nda_file
+                                ? "bg-[#E7F6EE] text-[#006B37] border-[#BBF7D0]"
+                                : "bg-[#FEF3C7] text-[#92400E] border-[#FDE68A]"
+                            }`}
+                          >
+                            {profile.nda_file ? (
+                              <CheckCircle2 size={11} aria-hidden="true" />
+                            ) : (
+                              <Clock size={11} aria-hidden="true" />
+                            )}
+                            <span>
+                              {profile.nda_file ? "Lengkap" : "Belum Unggah"}
+                            </span>
+                          </span>
+                        </div>
 
-                  {profile.nda_file && (
-                    <a
-                      href={profile.nda_file}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="w-full min-h-[40px] px-4 rounded-xl bg-[#E7F6EE] hover:bg-[#D1FAE5] border border-[#BBF7D0] text-[#006B37] text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors"
-                    >
-                      <FileCheck2 size={15} aria-hidden="true" />
-                      <span>Lihat Dokumen NDA Tersimpan</span>
-                      <ExternalLink size={12} aria-hidden="true" />
-                    </a>
+                        <div className="p-3.5 sm:p-5 flex-1 flex flex-col justify-between gap-3.5 sm:gap-4">
+                          <div className="space-y-2 sm:space-y-2.5">
+                            <button
+                              type="button"
+                              onClick={handlePrintNda}
+                              className="w-full h-10 sm:h-11 px-3.5 sm:px-4 rounded-xl bg-[#0E2454] hover:bg-[#1B3B82] active:scale-[0.99] text-white text-xs font-bold shadow-[0_6px_16px_rgba(14,36,84,0.2)] inline-flex items-center justify-center gap-2 transition-all cursor-pointer"
+                            >
+                              <Printer
+                                size={15}
+                                aria-hidden="true"
+                                className="text-[#FACC15]"
+                              />
+                              <span>Cetak Dokumen NDA</span>
+                            </button>
+
+                            {profile.nda_file && (
+                              <a
+                                href={profile.nda_file}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="w-full h-9 sm:h-10 px-3.5 rounded-xl bg-[#E7F6EE] hover:bg-[#D1FAE5] border border-[#BBF7D0] text-[#006B37] text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors"
+                              >
+                                <FileCheck2 size={14} aria-hidden="true" />
+                                <span>Lihat PDF NDA Tersimpan</span>
+                                <ExternalLink size={12} aria-hidden="true" />
+                              </a>
+                            )}
+                          </div>
+
+                          <form
+                            onSubmit={handleUploadNda}
+                            className="pt-3 sm:pt-4 border-t border-[#E2E8F0] space-y-2"
+                          >
+                            <label
+                              htmlFor="portal-nda-upload"
+                              className="block text-[11px] sm:text-xs font-bold text-[#0E2454]"
+                            >
+                              Unggah Salinan NDA Bertanda Tangan (PDF, Maks 10MB)
+                            </label>
+                            <div className="flex flex-col sm:flex-row gap-2">
+                              <input
+                                id="portal-nda-upload"
+                                type="file"
+                                accept=".pdf,application/pdf"
+                                onChange={(e) =>
+                                  setNdaFile(e.target.files?.[0] || null)
+                                }
+                                className="flex-1 min-w-0 h-9 sm:h-10 text-[11px] sm:text-xs text-[#475569] file:mr-2 file:h-full file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-[#EEF3FA] file:text-[#0E2454] hover:file:bg-[#DCE4F0] cursor-pointer border border-[#DCE4F0] rounded-xl p-1 bg-[#F8FAFC]"
+                              />
+                              <button
+                                type="submit"
+                                disabled={uploadingNda || !ndaFile}
+                                className="w-full sm:w-auto h-9 sm:h-10 px-4 rounded-xl bg-[#F8FAFC] hover:bg-[#EEF3FA] border border-[#DCE4F0] text-[#0E2454] disabled:opacity-50 disabled:cursor-not-allowed text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                              >
+                                <Upload size={13} aria-hidden="true" />
+                                <span>
+                                  {uploadingNda ? "Mengunggah..." : "Unggah"}
+                                </span>
+                              </button>
+                            </div>
+                          </form>
+                        </div>
+                      </SurfaceCard>
+
+                      {/* Card 2: Sertifikat Surat Selesai Magang */}
+                      <SurfaceCard className="border-[#DCE4F0] shadow-[0_6px_22px_rgba(14,36,84,0.06)] overflow-hidden flex flex-col">
+                        <div className="px-3.5 sm:px-5 py-3 sm:py-4 border-b border-[#E2E8F0] bg-[#F8FAFC] flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                            <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#E7F6EE] text-[#006B37] flex items-center justify-center shrink-0">
+                              <Award size={16} aria-hidden="true" />
+                            </span>
+                            <div className="min-w-0">
+                              <h2 className="text-[13px] sm:text-sm font-extrabold text-[#0E2454] truncate">
+                                Sertifikat Selesai Magang
+                              </h2>
+                              <p className="text-[10.5px] sm:text-[11px] text-[#526077] truncate">
+                                Format Resmi A4 Landscape Diskominfo Jabar
+                              </p>
+                            </div>
+                          </div>
+                          <span
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full text-[10.5px] sm:text-[11px] font-bold border shrink-0 ${
+                              certificateEligible
+                                ? "bg-[#E7F6EE] text-[#006B37] border-[#BBF7D0]"
+                                : "bg-[#F1F5F9] text-[#475569] border-[#CBD5E1]"
+                            }`}
+                          >
+                            {certificateEligible ? (
+                              <CheckCircle2 size={11} aria-hidden="true" />
+                            ) : (
+                              <Lock size={11} aria-hidden="true" />
+                            )}
+                            <span>
+                              {certificateEligible ? "Siap Cetak" : "Terkunci"}
+                            </span>
+                          </span>
+                        </div>
+
+                        <div className="p-3.5 sm:p-5 flex-1 flex flex-col justify-between gap-3.5 sm:gap-4">
+                          <div className="space-y-2.5 sm:space-y-3">
+                            <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-0.5 sm:gap-3 text-[11px] sm:text-xs">
+                              <span className="text-[#526077] font-medium shrink-0">
+                                Periode Kerja Praktek
+                              </span>
+                              <span className="font-bold text-[#0E2454] tabular-nums sm:text-right">
+                                {formatCertificatePeriod(
+                                  profile.tgl_mulai,
+                                  profile.tgl_selesai
+                                )}
+                              </span>
+                            </div>
+
+                            {!certificateEligible && (
+                              <p className="text-[11px] sm:text-xs text-[#92400E] bg-[#FEF3C7] border border-[#FDE68A] rounded-xl px-3 py-2 leading-relaxed font-medium">
+                                Tombol cetak sertifikat otomatis terbuka mulai
+                                tanggal selesai magang (
+                                <strong className="font-extrabold">
+                                  {formatDateId(profile.tgl_selesai)}
+                                </strong>
+                                ).
+                              </p>
+                            )}
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={handlePrintCertificate}
+                            disabled={!certificateEligible}
+                            className={`w-full h-10 sm:h-11 px-3.5 sm:px-4 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors ${
+                              certificateEligible
+                                ? "bg-[#006B37] hover:bg-[#00552B] text-white shadow-[0_6px_16px_rgba(0,107,55,0.22)] cursor-pointer"
+                                : "bg-[#E2E8F0] text-[#475569] cursor-not-allowed"
+                            }`}
+                          >
+                            {certificateEligible ? (
+                              <Printer size={15} aria-hidden="true" />
+                            ) : (
+                              <Lock size={14} aria-hidden="true" />
+                            )}
+                            <span>Cetak Sertifikat Selesai Magang</span>
+                          </button>
+                        </div>
+                      </SurfaceCard>
+                    </div>
                   )}
 
-                  {/* Step 2: Upload Signed NDA PDF */}
-                  <form
-                    onSubmit={handleUploadNda}
-                    className="pt-3 border-t border-[#E2E8F0] space-y-2.5"
-                  >
-                    <label
-                      htmlFor="portal-nda-upload"
-                      className="block text-xs font-bold text-[#0E2454]"
-                    >
-                      2. Unggah NDA Bertanda Tangan (PDF)
-                    </label>
-                    <input
-                      id="portal-nda-upload"
-                      type="file"
-                      accept=".pdf,application/pdf"
-                      onChange={(e) => setNdaFile(e.target.files?.[0] || null)}
-                      className="w-full h-10 text-xs text-[#475569] file:mr-3 file:h-full file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[#EEF3FA] file:text-[#0E2454] hover:file:bg-[#DCE4F0] cursor-pointer border border-[#DCE4F0] rounded-xl p-1 bg-[#F8FAFC]"
-                    />
-                    <button
-                      type="submit"
-                      disabled={uploadingNda || !ndaFile}
-                      className="w-full min-h-[42px] px-4 rounded-xl bg-[#F8FAFC] hover:bg-[#EEF3FA] border border-[#DCE4F0] text-[#0E2454] disabled:opacity-50 disabled:cursor-not-allowed text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B3B82]"
-                    >
-                      <Upload size={14} aria-hidden="true" />
-                      <span>
-                        {uploadingNda
-                          ? "Mengunggah NDA..."
-                          : profile.nda_file
-                          ? "Perbarui File NDA"
-                          : "Unggah File NDA"}
-                      </span>
-                    </button>
-                  </form>
-                </div>
-              </SurfaceCard>
-            </div>
-          ) : (
-            <SurfaceCard className="border-[#DCE4F0] p-10 text-center space-y-2">
-              <p className="text-sm font-bold text-[#0E2454]">
-                Data Pendaftaran Magang Belum Ditemukan
-              </p>
-              <p className="text-xs text-[#526077]">
-                Hubungi pembimbing lapangan atau Administrator Bidang APTIKA
-                bila akun ini belum tertaut dengan data pendaftaran magang.
-              </p>
-            </SurfaceCard>
-          )}
-        </main>
+                  {/* VIEW 2: DATA PENDAFTARAN (Profil Lengkap & CV) */}
+                  {activeTab === "profil" && (
+                    <SurfaceCard className="border-[#DCE4F0] shadow-[0_6px_22px_rgba(14,36,84,0.06)] overflow-hidden max-w-3xl">
+                      <div className="px-3.5 sm:px-5 py-3 sm:py-4 border-b border-[#E2E8F0] bg-[#F8FAFC] flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                          <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#EEF3FA] text-[#0E2454] flex items-center justify-center shrink-0">
+                            <User size={16} aria-hidden="true" />
+                          </span>
+                          <div className="min-w-0">
+                            <h1 className="text-[13px] sm:text-sm font-extrabold text-[#0E2454] truncate">
+                              Data Pendaftaran Magang
+                            </h1>
+                            <p className="text-[10.5px] sm:text-[11px] text-[#526077]">
+                              Nomor Registrasi #{profile.id}
+                            </p>
+                          </div>
+                        </div>
+                        <span
+                          className={`inline-flex items-center px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full border text-[10.5px] sm:text-[11px] font-bold shrink-0 ${getStatusBadgeClass(
+                            profile.status_magang
+                          )}`}
+                        >
+                          {profile.status_magang}
+                        </span>
+                      </div>
+
+                      <div className="p-3.5 sm:p-5 grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3.5 text-xs">
+                        <div className="p-2.5 sm:p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                          <p className="text-[10px] font-bold uppercase tracking-wider text-[#526077]">
+                            Nama Lengkap
+                          </p>
+                          <p className="font-bold text-[#0F172A] mt-0.5 sm:mt-1 break-words">
+                            {profile.nama}
+                          </p>
+                        </div>
+
+                        <div className="p-2.5 sm:p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                          <p className="text-[10px] font-bold uppercase tracking-wider text-[#526077]">
+                            Email Akun
+                          </p>
+                          <p className="font-bold text-[#0F172A] mt-0.5 sm:mt-1 break-all">
+                            {profile.email || authUser?.email || "-"}
+                          </p>
+                        </div>
+
+                        <div className="p-2.5 sm:p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                          <p className="text-[10px] font-bold uppercase tracking-wider text-[#526077]">
+                            Asal Kampus / Sekolah
+                          </p>
+                          <p className="font-bold text-[#0F172A] mt-0.5 sm:mt-1 break-words">
+                            {profile.nama_kampus}
+                          </p>
+                        </div>
+
+                        <div className="p-2.5 sm:p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                          <p className="text-[10px] font-bold uppercase tracking-wider text-[#526077] flex items-center gap-1">
+                            <Building2 size={11} aria-hidden="true" />
+                            <span>Bidang Tujuan</span>
+                          </p>
+                          <p className="font-bold text-[#0E2454] mt-0.5 sm:mt-1 break-words">
+                            {profile.bidang
+                              ? `${profile.bidang.name} (${profile.bidang.code})`
+                              : "-"}
+                          </p>
+                        </div>
+
+                        <div className="p-2.5 sm:p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                          <p className="text-[10px] font-bold uppercase tracking-wider text-[#526077] flex items-center gap-1">
+                            <CalendarDays size={11} aria-hidden="true" />
+                            <span>Periode Magang</span>
+                          </p>
+                          <p className="font-bold text-[#0F172A] mt-0.5 sm:mt-1 tabular-nums">
+                            {formatDateId(profile.tgl_mulai)} s.d.{" "}
+                            {formatDateId(profile.tgl_selesai)}
+                          </p>
+                        </div>
+
+                        <div className="p-2.5 sm:p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                          <p className="text-[10px] font-bold uppercase tracking-wider text-[#526077]">
+                            Terdaftar Pada
+                          </p>
+                          <p className="font-bold text-[#0F172A] mt-0.5 sm:mt-1 tabular-nums">
+                            {profile.created_at
+                              ? formatIndonesianTimestamp(profile.created_at)
+                              : "-"}
+                          </p>
+                        </div>
+
+                        {profile.keterangan && (
+                          <div className="sm:col-span-2 p-2.5 sm:p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-[#526077]">
+                              Keterangan
+                            </p>
+                            <p className="font-medium text-[#334155] mt-0.5 sm:mt-1">
+                              {profile.keterangan}
+                            </p>
+                          </div>
+                        )}
+
+                        {profile.cv_magang && (
+                          <div className="sm:col-span-2 pt-0.5">
+                            <a
+                              href={profile.cv_magang}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 h-9 sm:h-10 px-4 rounded-xl bg-[#EEF3FA] hover:bg-[#DCE4F0] text-[#0E2454] text-xs font-bold transition-colors"
+                            >
+                              <FileText size={14} aria-hidden="true" />
+                              <span>Lihat Berkas CV Terdaftar</span>
+                              <ExternalLink size={12} aria-hidden="true" />
+                            </a>
+                          </div>
+                        )}
+                      </div>
+                    </SurfaceCard>
+                  )}
+                </>
+              )}
+            </main>
+          </div>
+        </div>
       </div>
 
       <LogoutConfirmModal

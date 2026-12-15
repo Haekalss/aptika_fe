@@ -1,4 +1,5 @@
 import * as React from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { useDialog } from "./useDialog";
 
@@ -22,7 +23,7 @@ export default function Modal({
   const dialogRef = useDialog(isOpen, onClose);
   const titleId = React.useId();
 
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === "undefined") return null;
 
   const sizeClasses = {
     sm: "max-w-md",
@@ -31,11 +32,11 @@ export default function Modal({
     xl: "max-w-4xl",
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+  return createPortal(
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm transition-opacity"
+        className="fixed inset-0 bg-slate-900/45 backdrop-blur-sm transition-opacity"
         onClick={onClose}
       />
 
@@ -52,7 +53,7 @@ export default function Modal({
         `}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800 shrink-0">
           <h3 id={titleId} className="text-base font-bold text-slate-900 dark:text-slate-100">
             {title || "Konfirmasi"}
           </h3>
@@ -60,25 +61,26 @@ export default function Modal({
             type="button"
             aria-label="Tutup dialog"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
           >
             <X size={18} />
           </button>
         </div>
 
         {/* Content */}
-        <div className="flex-1 px-6 py-5 overflow-y-auto text-sm text-slate-600 dark:text-slate-300 leading-relaxed scrollbar-hide">
+        <div className="flex-1 min-h-0 px-6 py-5 overflow-y-auto text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
           {children}
         </div>
 
         {/* Footer */}
         {footer && (
-          <div className="flex items-center justify-end gap-3 px-6 py-4 bg-slate-50 dark:bg-[#081326] border-t border-slate-100 dark:border-slate-800">
+          <div className="flex items-center justify-end gap-3 px-6 py-4 bg-slate-50 dark:bg-[#081326] border-t border-slate-100 dark:border-slate-800 shrink-0">
             {footer}
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 export { Modal };
