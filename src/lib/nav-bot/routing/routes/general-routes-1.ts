@@ -1,15 +1,7 @@
-﻿import type { NavRouteItem } from "../route-registry";
+import type { NavRouteItem } from "../route-registry";
 
 export const GENERAL_ROUTES_1: NavRouteItem[] = [
   // === ADMIN ROUTES ===
-  {
-    path: "/admin/dashboard",
-    title: "Admin Dashboard",
-    description: "Dashboard utama administrator",
-    category: "Admin",
-    allowedRoles: ["admin"],
-    keywords: ["admin", "dashboard admin", "beranda admin", "panel admin"],
-  },
   {
     path: "/admin/users",
     title: "Manajemen Pengguna",

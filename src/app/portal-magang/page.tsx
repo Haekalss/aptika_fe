@@ -249,11 +249,7 @@ export default function PortalMagangPage() {
     }
     if (!initialized) return;
 
-    if (isAdmin) {
-      router.replace("/admin");
-      return;
-    }
-    if (authUser && !isMagang) {
+    if (isAdmin || (authUser && !isMagang)) {
       router.replace("/dashboard");
     }
   }, [mounted, initialized, isAdmin, isMagang, authUser, router]);

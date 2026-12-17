@@ -34,20 +34,6 @@ interface MagangRegistrationPanelProps {
   onProceedToLogin?: (email: string) => void;
 }
 
-const computeStatusMagang = (tglMulai: string, tglSelesai: string) => {
-  if (!tglMulai || !tglSelesai) return "Belum ditentukan";
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const start = new Date(tglMulai);
-  start.setHours(0, 0, 0, 0);
-  const end = new Date(tglSelesai);
-  end.setHours(0, 0, 0, 0);
-
-  if (today < start) return "Belum mulai";
-  if (today > end) return "Selesai magang";
-  return "Sedang magang";
-};
-
 export function MagangRegistrationPanel({
   isOpen,
   onBack,
@@ -206,11 +192,6 @@ export function MagangRegistrationPanel({
       setSubmitting(false);
     }
   };
-
-  const currentStatus = computeStatusMagang(
-    formData.tgl_mulai_magang,
-    formData.tgl_selesai_magang
-  );
 
   return (
     <section
@@ -522,49 +503,30 @@ export function MagangRegistrationPanel({
             </div>
           </div>
 
-          {/* Row 4: Upload CV + Status Periode */}
+          {/* Row 4: Upload CV */}
           <div
-            className={`relative z-10 grid grid-cols-1 sm:grid-cols-3 gap-3 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            className={`relative z-10 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
               isOpen
                 ? "translate-y-0 opacity-100 delay-[340ms]"
                 : "translate-y-4 opacity-0 delay-0"
             }`}
           >
-            <div className="sm:col-span-2">
-              <label
-                htmlFor="magang-cv"
-                className="block text-xs font-semibold text-[#1E293B] mb-1"
-              >
-                Upload CV (PDF/DOC/JPG/PNG){" "}
-                <span className="text-red-600">* (Maks 2MB)</span>
-              </label>
-              <input
-                id="magang-cv"
-                type="file"
-                accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
-                required
-                tabIndex={isOpen ? 0 : -1}
-                onChange={(e) => setCvFile(e.target.files?.[0] || null)}
-                className="w-full h-9 sm:h-10 text-xs text-[#475569] file:mr-2.5 file:h-full file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-[#EFF6FF] file:text-[#1B3B82] hover:file:bg-[#DBEAFE] transition-colors cursor-pointer border border-[#CBD5E1] rounded-xl p-1"
-              />
-            </div>
-
-            <div>
-              <span className="block text-xs font-semibold text-[#1E293B] mb-1">
-                Status Periode
-              </span>
-              <div
-                className={`w-full h-9 sm:h-10 flex items-center rounded-xl px-3 text-xs font-semibold border ${
-                  currentStatus === "Sedang magang"
-                    ? "bg-[#EFF6FF] text-[#1B3B82] border-[#93C5FD]"
-                    : currentStatus === "Selesai magang"
-                    ? "bg-[#F0FDF4] text-[#006B37] border-[#86EFAC]"
-                    : "bg-slate-50 text-[#475569] border-[#E2E8F0]"
-                }`}
-              >
-                {currentStatus}
-              </div>
-            </div>
+            <label
+              htmlFor="magang-cv"
+              className="block text-xs font-semibold text-[#1E293B] mb-1"
+            >
+              Upload CV (PDF/DOC/JPG/PNG){" "}
+              <span className="text-red-600">* (Maks 2MB)</span>
+            </label>
+            <input
+              id="magang-cv"
+              type="file"
+              accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+              required
+              tabIndex={isOpen ? 0 : -1}
+              onChange={(e) => setCvFile(e.target.files?.[0] || null)}
+              className="w-full h-9 sm:h-10 text-xs text-[#475569] file:mr-2.5 file:h-full file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-[#EFF6FF] file:text-[#1B3B82] hover:file:bg-[#DBEAFE] transition-colors cursor-pointer border border-[#CBD5E1] rounded-xl p-1"
+            />
           </div>
 
           {/* Row 5: Keterangan */}

@@ -1,5 +1,6 @@
 "use client";
 
+import { notifyAlert } from "@/components/ui/Toast";
 import { useState, useEffect, useCallback, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Save, Loader2 } from "lucide-react";
@@ -32,7 +33,7 @@ function FormulirTahunanInputContent() {
 
   useEffect(() => {
     if (initialized && !isAdmin && editId) {
-      alert("Akses ditolak: Pengubahan formulir program tahunan audit hanya diperuntukkan bagi Administrator.");
+      notifyAlert("Akses ditolak: Pengubahan formulir program tahunan audit hanya diperuntukkan bagi Administrator.");
       router.replace("/smki/laporan-audit-tahunan");
     }
   }, [initialized, isAdmin, editId, router]);
@@ -121,7 +122,7 @@ function FormulirTahunanInputContent() {
         }
       } catch (err) {
         console.error("Gagal memuat detail data:", err);
-        alert("Gagal memuat formulir audit tahunan.");
+        notifyAlert("Gagal memuat formulir audit tahunan.");
       } finally {
         setIsLoading(false);
       }
@@ -136,7 +137,7 @@ function FormulirTahunanInputContent() {
       const res = await saveLaporanAuditTahunan(payload);
       if (res?.data) {
         setFormData((prev) => ({ ...prev, id: res.data.id }));
-        alert(
+        notifyAlert(
           overrideStatus === "Selesai"
             ? "Formulir tahunan audit internal berhasil disimpan dan disahkan!"
             : "Draft formulir berhasil disimpan!"
@@ -146,7 +147,7 @@ function FormulirTahunanInputContent() {
     } catch (err: any) {
       console.error("Gagal menyimpan:", err);
       const msg = err?.response?.data?.message || err?.message || "Terjadi kesalahan saat menyimpan formulir";
-      alert("Gagal: " + msg);
+      notifyAlert("Gagal: " + msg);
     } finally {
       setIsSaving(false);
     }

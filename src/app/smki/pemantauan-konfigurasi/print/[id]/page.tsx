@@ -1,5 +1,6 @@
 "use client";
 
+import { notifyAlert } from "@/components/ui/Toast";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Printer, Loader2, ArrowLeft, FileDown, FileText } from "lucide-react";
@@ -57,7 +58,7 @@ function PrintSheet() {
       else await unduhDocx(detail);
     } catch (err) {
       console.error(err);
-      alert(`Gagal membuat ${kind.toUpperCase()}.`);
+      notifyAlert(`Gagal membuat ${kind.toUpperCase()}.`);
     } finally {
       setExporting(null);
     }

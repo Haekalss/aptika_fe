@@ -1,5 +1,6 @@
 "use client";
 
+import { notifyAlert } from "@/components/ui/Toast";
 import { useEffect, useState } from "react";
 import { Users, UserCheck, Eye, Edit, Pencil, Trash2, Plus, Printer, Upload, Download, FileText, Search, RotateCcw, GraduationCap, ClipboardList, ClipboardCheck, CheckCircle2, Award } from "lucide-react";
 import { getMagangList, deleteMagang, createMagang, updateMagang, uploadMagangNda, submitMagangPenilaian, getBidangs } from "@/services/api";
@@ -168,10 +169,10 @@ export default function MagangDashboard() {
       await fetchData();
       setIsUploadNdaModalOpen(false);
       setUploadNdaFile(null);
-      alert("File NDA berhasil diupload!");
+      notifyAlert("File NDA berhasil diupload!");
     } catch (err: any) {
       console.error(err);
-      alert("Gagal mengupload file NDA: " + (err.response?.data?.message || err.message));
+      notifyAlert("Gagal mengupload file NDA: " + (err.response?.data?.message || err.message));
     } finally {
       setIsUploadingNda(false);
     }
@@ -205,7 +206,7 @@ export default function MagangDashboard() {
     if (hasNilai) {
       const parsed = Number(penilaianNilai);
       if (isNaN(parsed) || parsed < 0 || parsed > 100) {
-        alert("Nilai akhir harus berupa angka antara 0 sampai 100.");
+        notifyAlert("Nilai akhir harus berupa angka antara 0 sampai 100.");
         return;
       }
     }
@@ -215,7 +216,7 @@ export default function MagangDashboard() {
       !penilaianHasilFile &&
       !targetMagangForPenilaian.penilaian_hasil_file
     ) {
-      alert("Masukkan nilai akhir atau unggah file penilaian yang sudah diisi minimal salah satu.");
+      notifyAlert("Masukkan nilai akhir atau unggah file penilaian yang sudah diisi minimal salah satu.");
       return;
     }
 
@@ -232,10 +233,10 @@ export default function MagangDashboard() {
       await fetchData();
       setIsPenilaianModalOpen(false);
       setPenilaianHasilFile(null);
-      alert("Penilaian anak magang berhasil disimpan dan dapat diunduh oleh peserta.");
+      notifyAlert("Penilaian anak magang berhasil disimpan dan dapat diunduh oleh peserta.");
     } catch (err: any) {
       console.error(err);
-      alert(
+      notifyAlert(
         "Gagal menyimpan penilaian: " +
           (err.response?.data?.message || err.message)
       );
@@ -246,7 +247,7 @@ export default function MagangDashboard() {
 
   const handlePrintCertificate = async (item: any) => {
     if (!isSertifikatEligible(item.tgl_selesai)) {
-      alert(`Sertifikat belum dapat dicetak. Tanggal selesai magang adalah ${formatDate(item.tgl_selesai)}.`);
+      notifyAlert(`Sertifikat belum dapat dicetak. Tanggal selesai magang adalah ${formatDate(item.tgl_selesai)}.`);
       return;
     }
 
@@ -273,7 +274,7 @@ export default function MagangDashboard() {
 
     const printWindow = window.open("", "_blank");
     if (!printWindow) {
-      alert("Gagal membuka jendela cetak. Mohon izinkan pop-up di browser Anda.");
+      notifyAlert("Gagal membuka jendela cetak. Mohon izinkan pop-up di browser Anda.");
       return;
     }
 
@@ -712,7 +713,7 @@ export default function MagangDashboard() {
         }
         fetchData();
       } catch (error) {
-        alert("Gagal menghapus data");
+        notifyAlert("Gagal menghapus data");
       }
     }
   };
@@ -766,13 +767,13 @@ export default function MagangDashboard() {
   const handlePrintNda = (e: React.FormEvent) => {
     e.preventDefault();
     if (!ndaFormData.magangId) {
-      alert("Silakan pilih nama anak magang terlebih dahulu.");
+      notifyAlert("Silakan pilih nama anak magang terlebih dahulu.");
       return;
     }
 
     const selected = magangs.find((m) => String(m.id) === String(ndaFormData.magangId));
     if (!selected) {
-      alert("Data anak magang tidak ditemukan.");
+      notifyAlert("Data anak magang tidak ditemukan.");
       return;
     }
 
@@ -785,7 +786,7 @@ export default function MagangDashboard() {
     });
 
     if (!result.ok) {
-      alert(result.error || "Gagal membuka jendela cetak. Mohon izinkan pop-up di browser Anda.");
+      notifyAlert(result.error || "Gagal membuka jendela cetak. Mohon izinkan pop-up di browser Anda.");
       return;
     }
 
@@ -805,7 +806,7 @@ export default function MagangDashboard() {
 
     // Validasi file size maksimal 2MB
     if (cvFile && cvFile.size > 2 * 1024 * 1024) {
-      alert("Ukuran file CV Magang tidak boleh melebihi 2MB");
+      notifyAlert("Ukuran file CV Magang tidak boleh melebihi 2MB");
       return;
     }
 
@@ -840,11 +841,11 @@ export default function MagangDashboard() {
       fetchData();
     } catch (error: any) {
       if (error?.response?.status === 413) {
-        alert("Gagal menyimpan data: Ukuran file terlalu besar (Maksimal 2MB)");
+        notifyAlert("Gagal menyimpan data: Ukuran file terlalu besar (Maksimal 2MB)");
       } else if (error?.response?.data?.message) {
-        alert(`Gagal menyimpan data: ${error.response.data.message}`);
+        notifyAlert(`Gagal menyimpan data: ${error.response.data.message}`);
       } else {
-        alert("Gagal menyimpan data. Pastikan semua field telah diisi dengan benar.");
+        notifyAlert("Gagal menyimpan data. Pastikan semua field telah diisi dengan benar.");
       }
       console.error(error);
     }

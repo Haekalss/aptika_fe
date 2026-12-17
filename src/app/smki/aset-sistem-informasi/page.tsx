@@ -1,5 +1,6 @@
 "use client";
 
+import { notifyAlert } from "@/components/ui/Toast";
 import React, { useState, useEffect } from "react";
 import { useAutoOpenCreateModal } from "@/hooks/useAutoOpenCreateModal";
 import AsetSistemHeroBanner from "@/components/smki/aset-sistem-informasi/AsetSistemHeroBanner";
@@ -87,16 +88,16 @@ export default function AsetSistemInformasiPage() {
       const res = await response.json();
 
       if (response.ok && res.status === "success") {
-        alert("Data Aset Sistem Informasi berhasil disimpan!");
+        notifyAlert("Data Aset Sistem Informasi berhasil disimpan!");
         setIsModalOpen(false);
         setFormData(INITIAL_FORM);
         fetchAset();
       } else {
-        alert("Gagal menyimpan: " + (res.message || "Terjadi kesalahan"));
+        notifyAlert("Gagal menyimpan: " + (res.message || "Terjadi kesalahan"));
       }
     } catch (error) {
       console.error("Gagal menyimpan data:", error);
-      alert("Gagal menghubungi server.");
+      notifyAlert("Gagal menghubungi server.");
     } finally {
       setIsSubmitting(false);
     }

@@ -1,5 +1,6 @@
 "use client";
 
+import { notifyAlert } from "@/components/ui/Toast";
 import React, { useState, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -344,7 +345,7 @@ function SidebarEditPageContent() {
     } catch (err: any) {
       console.error(err);
       const serverMessage = err.response?.data?.errors?.month?.[0] || err.response?.data?.message || "Gagal menyimpan data rekapitulasi. Pastikan field valid.";
-      alert(serverMessage);
+      notifyAlert(serverMessage);
     } finally { setLoading(false); }
   };
 

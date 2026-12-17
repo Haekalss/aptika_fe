@@ -1,5 +1,6 @@
 "use client";
 
+import { notifyAlert } from "@/components/ui/Toast";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createIntopMandateServiceSummary, createServiceCatalog, createIntegrationSummary } from "@/services/api";
@@ -136,7 +137,7 @@ export default function InputPage() {
     } catch (err: any) {
       console.error(err);
       const serverMessage = err.response?.data?.errors?.month?.[0] || err.response?.data?.message || "Gagal menyimpan data.";
-      alert(serverMessage);
+      notifyAlert(serverMessage);
     } finally {
       setLoading(false);
     }

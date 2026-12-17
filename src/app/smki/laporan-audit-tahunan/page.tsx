@@ -1,5 +1,6 @@
 "use client";
 
+import { notifyAlert } from "@/components/ui/Toast";
 import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -79,10 +80,10 @@ export default function LaporanAuditTahunanPage() {
       setDeletingId(id);
       await deleteLaporanAuditTahunan(id);
       setItems((prev) => prev.filter((item) => item.id !== id));
-      alert("Formulir berhasil dihapus!");
+      notifyAlert("Formulir berhasil dihapus!");
     } catch (err: unknown) {
       console.error("Gagal menghapus:", err);
-      alert("Gagal menghapus formulir.");
+      notifyAlert("Gagal menghapus formulir.");
     } finally {
       setDeletingId(null);
     }
@@ -102,7 +103,7 @@ export default function LaporanAuditTahunanPage() {
       window.URL.revokeObjectURL(url);
     } catch (err: unknown) {
       console.error("Gagal mengekspor dokumen DOCX:", err);
-      alert("Gagal mengekspor dokumen DOCX.");
+      notifyAlert("Gagal mengekspor dokumen DOCX.");
     } finally {
       setExportingId(null);
     }

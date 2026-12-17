@@ -1,3 +1,4 @@
+import { notifyAlert } from "@/components/ui/Toast";
 import React, { useState, memo } from "react";
 import { Target, Plus, Trash2, Sparkles } from "lucide-react";
 import { FormLaporanTahunanState, ObjekAuditItem } from "../../types";
@@ -37,7 +38,7 @@ export const Step3ObjekAudit: React.FC<Step3Props> = memo(({
 
   const handleLoadFromMasterBidang = () => {
     if (!masterBidang.length) {
-      alert("Master Bidang Auditee kosong.");
+      notifyAlert("Master Bidang Auditee kosong.");
       return;
     }
     const kodes = generateUniqueKodes(
@@ -60,7 +61,7 @@ export const Step3ObjekAudit: React.FC<Step3Props> = memo(({
     onChange({
       objek_audit: [...formData.objek_audit, ...newItems],
     });
-    alert(`Berhasil menambahkan ${newItems.length} objek audit dari master Bidang Auditee!`);
+    notifyAlert(`Berhasil menambahkan ${newItems.length} objek audit dari master Bidang Auditee!`);
   };
 
   const handleAddObjek = () => {
@@ -71,7 +72,7 @@ export const Step3ObjekAudit: React.FC<Step3Props> = memo(({
       manualKode &&
       existingKodes.some((k) => k.trim().toUpperCase() === manualKode.toUpperCase())
     ) {
-      alert(`Kode objek "${manualKode}" sudah digunakan. Gunakan kode lain.`);
+      notifyAlert(`Kode objek "${manualKode}" sudah digunakan. Gunakan kode lain.`);
       return;
     }
     const nextKode = manualKode || generateUniqueKodes(1, existingKodes)[0];
