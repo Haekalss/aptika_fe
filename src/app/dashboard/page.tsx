@@ -1,6 +1,5 @@
 "use client";
 
-import { CustomSelect } from "@/components/ui/CustomSelect";
 import { DashboardTopBar } from "@/components/dashboard/DashboardTopBar";
 import { DashboardWorkbench } from "@/components/dashboard/workbench";
 import { DashboardHero } from "@/components/dashboard/DashboardHero";
@@ -16,10 +15,6 @@ export default function Homepage() {
     router,
     identity,
     openMobileRail,
-    selectedBidangId,
-    setSelectedBidangId,
-    matrixLoading,
-    bidangOptions,
     allAllowedCards,
     kpiCards,
     recentItems,
@@ -57,10 +52,6 @@ export default function Homepage() {
         isAdmin={isAdmin}
         isSuperAdmin={isSuperAdmin}
         showSearch={false}
-        selectedBidangId={selectedBidangId}
-        bidangOptions={bidangOptions}
-        matrixLoading={matrixLoading}
-        onBidangChange={setSelectedBidangId}
         feedLoading={feedLoading}
         onRefresh={refresh}
         onOpenMobileRail={openMobileRail}
@@ -69,17 +60,6 @@ export default function Homepage() {
 
       <div className="flex-1 min-w-0 bg-[#EEF2F7] lg:rounded-tl-[24px] shadow-[inset_0_1px_0_rgba(255,255,255,0.75)]">
         <main className="px-4 sm:px-6 lg:px-7 py-6 space-y-5 max-w-[1360px] w-full mx-auto">
-          {isSuperAdmin && (
-            <div className="xl:hidden max-w-xs">
-              <CustomSelect
-                id="mobile-bidang-select"
-                value={selectedBidangId}
-                disabled={matrixLoading}
-                options={bidangOptions}
-                onChange={setSelectedBidangId}
-              />
-            </div>
-          )}
 
           {feedError && (
             <div

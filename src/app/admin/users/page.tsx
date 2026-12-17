@@ -5,6 +5,7 @@ import { AlertCircle, Plus, RefreshCw } from "lucide-react";
 
 import { SurfaceCard } from "@/components/atomic";
 import ConfirmModal from "@/components/ui/ConfirmModal";
+import { useAuthStore } from "@/store/useAuthStore";
 import {
   AdminPageHeader,
   ImpersonateUserModal,
@@ -19,6 +20,7 @@ import {
 } from "@/components/admin";
 
 export default function AdminUsersPage() {
+  const authBidang = useAuthStore((s) => s.bidang);
   const {
     isSuperAdmin,
     data,
@@ -72,7 +74,7 @@ export default function AdminUsersPage() {
               search={data.search}
               onSearchChange={data.setSearch}
               bidangOptions={data.bidangOptions}
-              showBidangFilter={data.bidangs.length > 0}
+              showBidangFilter={isSuperAdmin && data.bidangs.length > 0}
               filterBidang={data.filterBidang}
               onFilterBidangChange={data.setFilterBidang}
               roleOptions={ROLE_FILTER_OPTIONS}
@@ -138,6 +140,9 @@ export default function AdminUsersPage() {
           editingUser={editingUser}
           bidangs={data.bidangs}
           submitting={submitting}
+          isSuperAdmin={isSuperAdmin}
+          lockedBidangId={authBidang?.id}
+          lockedBidangName={authBidang?.name}
           onClose={() => setFormOpen(false)}
           onSubmit={submitForm}
         />

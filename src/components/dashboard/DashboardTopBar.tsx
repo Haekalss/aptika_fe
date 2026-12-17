@@ -4,7 +4,7 @@ import React, { Suspense, useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { CalendarDays, ChevronRight, Clock, Menu, RefreshCw } from "lucide-react";
 import { UserProfileTrigger } from "@/components/atomic";
-import { CustomSelect, type SelectOption } from "@/components/ui/CustomSelect";
+import type { SelectOption } from "@/components/ui/CustomSelect";
 import {
   isChildNavItemActive,
   resolveFocusedModule,
@@ -211,20 +211,8 @@ export function DashboardTopBar({
           </Suspense>
         </div>
 
-        {/* Right: SuperAdmin Bidang Switcher + Refresh + Real Notification Bell + Profile Pill */}
+        {/* Right: Refresh + Real Notification Bell + Profile Pill */}
         <div className="flex items-center gap-2 shrink-0">
-          {isSuperAdmin && onBidangChange && bidangOptions.length > 0 && (
-            <div className="hidden xl:block w-[195px] text-[#0F172A]">
-              <CustomSelect
-                id="header-bidang-select"
-                value={selectedBidangId}
-                disabled={matrixLoading}
-                options={bidangOptions}
-                onChange={onBidangChange}
-              />
-            </div>
-          )}
-
           {showRefresh && onRefresh && (
             <button
               type="button"
