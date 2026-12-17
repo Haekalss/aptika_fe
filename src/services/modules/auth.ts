@@ -51,6 +51,11 @@ export const requestPasswordResetOtp = async (email: string) => {
   return res.data;
 };
 
+export const verifyPasswordResetOtp = async (email: string, otp: string) => {
+  const res = await api.post("/verify-reset-otp", { email, otp });
+  return res.data;
+};
+
 export const confirmPasswordResetOtp = async (payload: {
   email: string;
   otp: string;

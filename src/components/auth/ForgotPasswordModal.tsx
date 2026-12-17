@@ -10,12 +10,14 @@ import {
   KeyRound,
   Loader2,
   Mail,
+  ShieldCheck,
 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { showToast } from "@/components/ui/Toast";
 import {
   confirmPasswordResetOtp,
   requestPasswordResetOtp,
+  verifyPasswordResetOtp,
 } from "@/services/api";
 
 interface ForgotPasswordModalProps {
@@ -24,6 +26,8 @@ interface ForgotPasswordModalProps {
   onClose: () => void;
   onSuccess?: (resetEmail: string) => void;
 }
+
+type ResetStep = "email" | "otp" | "password";
 
 function extractApiError(err: unknown, fallback: string): string {
   const apiErr = err as {
@@ -43,10 +47,11 @@ export function ForgotPasswordModal({
   onClose,
   onSuccess,
 }: ForgotPasswordModalProps) {
-  const [step, setStep] = useState<"email" | "verify">("email");
+  const [step, setStep] = useState<ResetStep>("email");
   const [emailInput, setEmailInput] = useState<string | null>(null);
   const email = emailInput ?? initialEmail;
   const setEmail = (val: string) => setEmailInput(val);
+
   const [otp, setOtp] = useState("");
   const [password, setPassword] = useState("");
   const [passwordConfirm, setPasswordConfirm] = useState("");
@@ -92,7 +97,8 @@ export function ForgotPasswordModal({
     try {
       const res = await requestPasswordResetOtp(normalized);
       setEmail(normalized);
-      setStep("verify");
+      setOtp("");
+      setStep("otp");
       setCooldown(60);
       showToast.success(
         res?.message || "Kode verifikasi 6 digit telah dikirim ke email Anda."
@@ -126,15 +132,42 @@ export function ForgotPasswordModal({
     }
   };
 
-  const handleResetPassword = async (e: React.FormEvent) => {
+  const handleVerifyOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
-
     const cleanOtp = otp.replace(/\D/g, "").slice(0, 6);
     if (cleanOtp.length !== 6) {
       setError("Masukkan kode verifikasi 6 digit yang dikirim ke email Anda.");
       return;
     }
+
+    setLoading(true);
+    try {
+      const res = await verifyPasswordResetOtp(
+        email.trim().toLowerCase(),
+        cleanOtp
+      );
+      setOtp(cleanOtp);
+      setStep("password");
+      showToast.success(
+        res?.message || "Kode verifikasi valid. Silakan buat kata sandi baru."
+      );
+    } catch (err: unknown) {
+      setError(
+        extractApiError(
+          err,
+          "Kode verifikasi tidak valid atau sudah kedaluwarsa."
+        )
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+
     if (password.length < 8) {
       setError("Kata sandi baru minimal 8 karakter.");
       return;
@@ -148,7 +181,7 @@ export function ForgotPasswordModal({
     try {
       const res = await confirmPasswordResetOtp({
         email: email.trim().toLowerCase(),
-        otp: cleanOtp,
+        otp,
         password,
         password_confirmation: passwordConfirm,
       });
@@ -162,7 +195,7 @@ export function ForgotPasswordModal({
       setError(
         extractApiError(
           err,
-          "Gagal memperbarui kata sandi. Periksa kembali kode verifikasi Anda."
+          "Gagal memperbarui kata sandi. Silakan ulangi proses verifikasi."
         )
       );
     } finally {
@@ -170,14 +203,61 @@ export function ForgotPasswordModal({
     }
   };
 
+  const modalTitle =
+    step === "email"
+      ? "Lupa Kata Sandi"
+      : step === "otp"
+      ? "Verifikasi Kode OTP"
+      : "Buat Kata Sandi Baru";
+
+  const stepIndex = step === "email" ? 1 : step === "otp" ? 2 : 3;
+
   return (
-    <Modal
-      isOpen={isOpen}
-      onClose={handleClose}
-      title={step === "email" ? "Lupa Kata Sandi" : "Verifikasi & Kata Sandi Baru"}
-      size="sm"
-    >
+    <Modal isOpen={isOpen} onClose={handleClose} title={modalTitle} size="sm">
       <div className="space-y-4">
+        {/* Step Indicator */}
+        <div className="flex items-center gap-2 text-[11px] font-semibold">
+          {[
+            { num: 1, label: "Email" },
+            { num: 2, label: "Kode OTP" },
+            { num: 3, label: "Sandi Baru" },
+          ].map((item, index) => {
+            const active = stepIndex === item.num;
+            const done = stepIndex > item.num;
+            return (
+              <React.Fragment key={item.num}>
+                <div className="flex items-center gap-1.5">
+                  <span
+                    className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold transition-colors ${
+                      done
+                        ? "bg-[#007A42] text-white"
+                        : active
+                        ? "bg-[#1B3B82] text-white"
+                        : "bg-[#E2E8F0] text-[#64748B]"
+                    }`}
+                  >
+                    {done ? "✓" : item.num}
+                  </span>
+                  <span
+                    className={
+                      active || done ? "text-[#0F172A]" : "text-[#94A3B8]"
+                    }
+                  >
+                    {item.label}
+                  </span>
+                </div>
+                {index < 2 && (
+                  <span
+                    className={`flex-1 h-0.5 rounded-full ${
+                      done ? "bg-[#007A42]" : "bg-[#E2E8F0]"
+                    }`}
+                  />
+                )}
+              </React.Fragment>
+            );
+          })}
+        </div>
+
         {error && (
           <div
             role="alert"
@@ -188,12 +268,12 @@ export function ForgotPasswordModal({
           </div>
         )}
 
-        {step === "email" ? (
+        {step === "email" && (
           <form onSubmit={handleRequestOtp} className="space-y-4">
             <p className="text-xs text-[#475569] leading-relaxed">
               Masukkan alamat email yang terdaftar pada akun APTIKA Tools atau
-              Portal Magang. Kami akan mengirimkan kode verifikasi 6 digit untuk
-              mengatur ulang kata sandi Anda.
+              Portal Magang. Kami akan mengirimkan kode verifikasi 6 digit ke
+              email Anda.
             </p>
 
             <div>
@@ -241,20 +321,22 @@ export function ForgotPasswordModal({
                     <span>Mengirim...</span>
                   </>
                 ) : (
-                  <span>Kirim Kode Reset</span>
+                  <span>Kirim Kode Verifikasi</span>
                 )}
               </button>
             </div>
           </form>
-        ) : (
-          <form onSubmit={handleResetPassword} className="space-y-3.5">
+        )}
+
+        {step === "otp" && (
+          <form onSubmit={handleVerifyOtp} className="space-y-4">
             <div className="p-3 rounded-xl bg-blue-50 border border-blue-200/80 text-xs text-[#1E3A8A] leading-relaxed">
               Kode verifikasi 6 digit telah dikirim ke{" "}
               <strong className="break-all">{email}</strong>. Berlaku 15 menit.
             </div>
 
             <div>
-              <div className="flex items-center justify-between mb-1">
+              <div className="flex items-center justify-between mb-1.5">
                 <label
                   htmlFor="reset-otp"
                   className="block text-xs font-semibold text-[#334155]"
@@ -286,14 +368,57 @@ export function ForgotPasswordModal({
                   inputMode="numeric"
                   maxLength={6}
                   required
+                  autoFocus
                   value={otp}
                   onChange={(e) =>
                     setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))
                   }
-                  placeholder="000000"
-                  className="w-full h-11 pl-10 pr-3.5 rounded-xl bg-[#F8FAFC] border border-[#CBD5E1] text-base font-bold tracking-[0.3em] text-[#0E2454] placeholder:text-[#94A3B8] placeholder:tracking-normal focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1B3B82] transition-colors"
+                  placeholder="Masukkan 6 digit kode"
+                  className="w-full h-11 pl-10 pr-3.5 rounded-xl bg-[#F8FAFC] border border-[#CBD5E1] text-base font-bold tracking-[0.28em] text-[#0E2454] placeholder:text-[#94A3B8] placeholder:tracking-normal placeholder:font-normal placeholder:text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1B3B82] transition-colors"
                 />
               </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setStep("email");
+                  setError("");
+                }}
+                className="h-10 px-3 rounded-xl text-xs font-semibold text-[#475569] hover:bg-[#F1F5F9] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <ArrowLeft size={14} />
+                <span>Ubah Email</span>
+              </button>
+              <button
+                type="submit"
+                disabled={loading || otp.length < 6}
+                className="h-10 px-4 rounded-xl bg-[#1B3B82] hover:bg-[#142C61] disabled:opacity-60 text-white text-xs font-bold inline-flex items-center gap-2 transition-colors cursor-pointer"
+              >
+                {loading ? (
+                  <>
+                    <Loader2 size={14} className="animate-spin" />
+                    <span>Memeriksa...</span>
+                  </>
+                ) : (
+                  <>
+                    <ShieldCheck size={14} />
+                    <span>Verifikasi Kode</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </form>
+        )}
+
+        {step === "password" && (
+          <form onSubmit={handleResetPassword} className="space-y-3.5">
+            <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-center gap-2">
+              <CheckCircle2 size={15} className="shrink-0 text-emerald-600" />
+              <span>
+                Kode terverifikasi untuk <strong className="break-all">{email}</strong>. Silakan buat kata sandi baru.
+              </span>
             </div>
 
             <div>
@@ -309,6 +434,7 @@ export function ForgotPasswordModal({
                   type={showPass ? "text" : "password"}
                   required
                   minLength={8}
+                  autoFocus
                   autoComplete="new-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -362,17 +488,13 @@ export function ForgotPasswordModal({
               </div>
             </div>
 
-            <div className="flex items-center justify-between gap-2.5 pt-2">
+            <div className="flex items-center justify-end gap-2.5 pt-2">
               <button
                 type="button"
-                onClick={() => {
-                  setStep("email");
-                  setError("");
-                }}
-                className="h-10 px-3 rounded-xl text-xs font-semibold text-[#475569] hover:bg-[#F1F5F9] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                onClick={handleClose}
+                className="h-10 px-4 rounded-xl bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#334155] text-xs font-bold transition-colors cursor-pointer"
               >
-                <ArrowLeft size={14} />
-                <span>Ubah Email</span>
+                Batal
               </button>
               <button
                 type="submit"
