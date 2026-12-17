@@ -31,6 +31,25 @@ const formatDate = (dateString: string) => {
   }
 };
 
+const toDateInputValue = (dateString?: string | null): string => {
+  if (!dateString) return "";
+  const trimmed = String(dateString).trim();
+  if (!trimmed) return "";
+  if (/^\d{4}-\d{2}-\d{2}/.test(trimmed)) {
+    return trimmed.slice(0, 10);
+  }
+  const dmy = trimmed.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (dmy) {
+    return `${dmy[3]}-${dmy[2]}-${dmy[1]}`;
+  }
+  const parsed = new Date(trimmed);
+  if (isNaN(parsed.getTime())) return "";
+  const yyyy = parsed.getFullYear();
+  const mm = String(parsed.getMonth() + 1).padStart(2, "0");
+  const dd = String(parsed.getDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
+};
+
 const isSertifikatEligible = (tglSelesai: string) => {
   if (!tglSelesai) return false;
   const cleanStr = tglSelesai.includes("T") ? tglSelesai.split("T")[0] : tglSelesai;
@@ -651,6 +670,7 @@ export default function MagangDashboard() {
   // Form state
   const [formData, setFormData] = useState({
     nama: "",
+    email: "",
     nama_kampus: "",
     bidang_id: "",
     tgl_mulai_magang: "",
@@ -659,6 +679,8 @@ export default function MagangDashboard() {
     keterangan: "",
   });
   const [cvFile, setCvFile] = useState<File | null>(null);
+  const [dpmptFile, setDpmptFile] = useState<File | null>(null);
+  const [ndaFormFile, setNdaFormFile] = useState<File | null>(null);
 
   // Compute status magang otomatis berdasarkan tanggal
   const computeStatusMagang = (tglMulai: string, tglSelesai: string) => {
@@ -724,17 +746,21 @@ export default function MagangDashboard() {
     if (data && mode !== "add") {
       setFormData({
         nama: data.nama || "",
+        email: data.email || "",
         nama_kampus: data.nama_kampus || "",
         bidang_id: data.bidang_id ? String(data.bidang_id) : (data.bidang?.id ? String(data.bidang.id) : (authBidang?.id ? String(authBidang.id) : "")),
-        tgl_mulai_magang: data.tgl_mulai || "",
-        tgl_selesai_magang: data.tgl_selesai || "",
+        tgl_mulai_magang: toDateInputValue(data.tgl_mulai || data.tgl_mulai_magang),
+        tgl_selesai_magang: toDateInputValue(data.tgl_selesai || data.tgl_selesai_magang),
         sertifikat: data.sertifikat || "Belum menerima",
         keterangan: data.keterangan || "",
       });
       setCvFile(null);
+      setDpmptFile(null);
+      setNdaFormFile(null);
     } else {
       setFormData({
         nama: "",
+        email: "",
         nama_kampus: "",
         bidang_id: authBidang?.id ? String(authBidang.id) : "",
         tgl_mulai_magang: "",
@@ -743,6 +769,8 @@ export default function MagangDashboard() {
         keterangan: "",
       });
       setCvFile(null);
+      setDpmptFile(null);
+      setNdaFormFile(null);
     }
     setIsModalOpen(true);
   };
@@ -804,16 +832,27 @@ export default function MagangDashboard() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    // Validasi file size maksimal 2MB
-    if (cvFile && cvFile.size > 2 * 1024 * 1024) {
-      notifyAlert("Ukuran file CV Magang tidak boleh melebihi 2MB");
+    // Validasi file size maksimal 5MB untuk CV dan 10MB untuk DPMPT/NDA
+    if (cvFile && cvFile.size > 5 * 1024 * 1024) {
+      notifyAlert("Ukuran file CV Magang tidak boleh melebihi 5MB");
+      return;
+    }
+    if (dpmptFile && dpmptFile.size > 10 * 1024 * 1024) {
+      notifyAlert("Ukuran file DPMPT tidak boleh melebihi 10MB");
+      return;
+    }
+    if (ndaFormFile && ndaFormFile.size > 10 * 1024 * 1024) {
+      notifyAlert("Ukuran file NDA tidak boleh melebihi 10MB");
       return;
     }
 
     try {
       const payload = new FormData();
-      payload.append("nama", formData.nama);
-      payload.append("nama_kampus", formData.nama_kampus);
+      payload.append("nama", formData.nama.trim());
+      if (formData.email.trim()) {
+        payload.append("email", formData.email.trim().toLowerCase());
+      }
+      payload.append("nama_kampus", formData.nama_kampus.trim());
 
       const effectiveBidangId = (!isAdminAptika && authBidang?.id)
         ? String(authBidang.id)
@@ -830,11 +869,19 @@ export default function MagangDashboard() {
       if (cvFile) {
         payload.append("cv_magang", cvFile);
       }
+      if (dpmptFile) {
+        payload.append("dpmpt_file", dpmptFile);
+      }
+      if (ndaFormFile) {
+        payload.append("nda_file", ndaFormFile);
+      }
 
       if (modalMode === "add") {
-        await createMagang(payload);
+        const res = await createMagang(payload);
+        notifyAlert(res?.message || "Data anak magang berhasil ditambahkan.");
       } else if (modalMode === "edit" && selectedMagang) {
-        await updateMagang(selectedMagang.id, payload);
+        const res = await updateMagang(selectedMagang.id, payload);
+        notifyAlert(res?.message || "Data anak magang berhasil diperbarui.");
       }
 
       setIsModalOpen(false);
@@ -1720,6 +1767,23 @@ export default function MagangDashboard() {
               </div>
               <div className="md:col-span-2">
                 <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Email Akun Portal Magang
+                </label>
+                <input
+                  type="email"
+                  value={formData.email}
+                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                  className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none transition-all"
+                  placeholder="nama@email.com"
+                />
+                {modalMode === "edit" && !selectedMagang?.email && (
+                  <p className="text-[11px] text-amber-700 mt-1">
+                    Peserta ini belum memiliki akun portal. Isi email aktif lalu simpan untuk membuat akun otomatis dan mengirim kata sandi ke email peserta.
+                  </p>
+                )}
+              </div>
+              <div className="md:col-span-2">
+                <label className="block text-xs font-bold text-slate-700 mb-1">
                   Bidang Tujuan Magang {!isAdminAptika && authBidang && <span className="text-slate-400 font-normal"></span>} <span className="text-red-500">*</span>
                 </label>
                 {isAdminAptika ? (
@@ -1791,15 +1855,86 @@ export default function MagangDashboard() {
                 </select>
               </div>
             </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Upload CV (PDF/JPG/PNG)</label>
-              <input
-                type="file"
-                accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
-                required={modalMode === "add"}
-                onChange={(e) => setCvFile(e.target.files?.[0] || null)}
-                className="w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 transition-all cursor-pointer border border-slate-200 rounded-xl p-1"
-              />
+            <div className="space-y-3">
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <label className="block text-xs font-bold text-slate-700">
+                    Upload CV (PDF/DOC/JPG/PNG) {modalMode === "add" && <span className="text-red-500">*</span>}
+                  </label>
+                  {modalMode === "edit" && selectedMagang?.cv_magang && (
+                    <a
+                      href={selectedMagang.cv_magang}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-[11px] font-semibold text-blue-600 hover:underline"
+                    >
+                      File CV tersimpan (Lihat)
+                    </a>
+                  )}
+                </div>
+                <input
+                  type="file"
+                  accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+                  required={modalMode === "add"}
+                  onChange={(e) => setCvFile(e.target.files?.[0] || null)}
+                  className="w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 transition-all cursor-pointer border border-slate-200 rounded-xl p-1"
+                />
+                {modalMode === "edit" && selectedMagang?.cv_magang && (
+                  <p className="text-[11px] text-slate-500 mt-1">
+                    Kosongkan jika tidak ingin mengganti file CV yang sudah tersimpan.
+                  </p>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <label className="block text-xs font-bold text-slate-700">
+                      File DPMPT (PDF/JPG/PNG)
+                    </label>
+                    {modalMode === "edit" && selectedMagang?.dpmpt_file && (
+                      <a
+                        href={selectedMagang.dpmpt_file}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-[11px] font-semibold text-blue-600 hover:underline"
+                      >
+                        Tersimpan (Lihat)
+                      </a>
+                    )}
+                  </div>
+                  <input
+                    type="file"
+                    accept=".pdf,.jpg,.jpeg,.png"
+                    onChange={(e) => setDpmptFile(e.target.files?.[0] || null)}
+                    className="w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 transition-all cursor-pointer border border-slate-200 rounded-xl p-1"
+                  />
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <label className="block text-xs font-bold text-slate-700">
+                      File NDA Bertanda Tangan (PDF)
+                    </label>
+                    {modalMode === "edit" && selectedMagang?.nda_file && (
+                      <a
+                        href={selectedMagang.nda_file}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-[11px] font-semibold text-blue-600 hover:underline"
+                      >
+                        Tersimpan (Lihat)
+                      </a>
+                    )}
+                  </div>
+                  <input
+                    type="file"
+                    accept=".pdf"
+                    onChange={(e) => setNdaFormFile(e.target.files?.[0] || null)}
+                    className="w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 transition-all cursor-pointer border border-slate-200 rounded-xl p-1"
+                  />
+                </div>
+              </div>
             </div>
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">Keterangan (Opsional)</label>
