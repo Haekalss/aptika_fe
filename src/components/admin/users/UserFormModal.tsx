@@ -13,6 +13,9 @@ export interface UserFormModalProps {
   editingUser: AdminUser | null;
   bidangs: AdminBidang[];
   submitting: boolean;
+  isSuperAdmin?: boolean;
+  lockedBidangId?: number;
+  lockedBidangName?: string;
   onClose: () => void;
   onSubmit: (payload: AdminUserFormPayload) => void;
 }
@@ -22,15 +25,24 @@ export function UserFormModal({
   editingUser,
   bidangs,
   submitting,
+  isSuperAdmin = true,
+  lockedBidangId,
+  lockedBidangName,
   onClose,
   onSubmit,
 }: UserFormModalProps) {
   const [name, setName] = React.useState(editingUser?.name ?? "");
   const [email, setEmail] = React.useState(editingUser?.email ?? "");
   const [password, setPassword] = React.useState("");
-  const [role, setRole] = React.useState(editingUser?.role ?? "user");
+  const [role, setRole] = React.useState(
+    !isSuperAdmin && editingUser?.role === "admin"
+      ? "user"
+      : editingUser?.role ?? "user"
+  );
   const [bidangId, setBidangId] = React.useState(
-    String(editingUser?.bidang_id ?? "")
+    isSuperAdmin
+      ? String(editingUser?.bidang_id ?? "")
+      : String(lockedBidangId ?? editingUser?.bidang_id ?? "")
   );
   const [isActive, setIsActive] = React.useState(
     String(editingUser?.is_active ?? 1)
@@ -147,6 +159,8 @@ export function UserFormModal({
             bidangId={bidangId}
             onBidangChange={setBidangId}
             bidangOptions={bidangOptions}
+            isSuperAdmin={isSuperAdmin}
+            lockedBidangName={lockedBidangName}
           />
 
           <div className="flex gap-3 pt-2">

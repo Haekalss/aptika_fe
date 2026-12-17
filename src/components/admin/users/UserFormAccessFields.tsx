@@ -12,6 +12,8 @@ export interface UserFormAccessFieldsProps {
   bidangId: string;
   onBidangChange: (value: string) => void;
   bidangOptions: SelectOption[];
+  isSuperAdmin?: boolean;
+  lockedBidangName?: string;
 }
 
 const LABEL =
@@ -26,7 +28,13 @@ export function UserFormAccessFields({
   bidangId,
   onBidangChange,
   bidangOptions,
+  isSuperAdmin = true,
+  lockedBidangName,
 }: UserFormAccessFieldsProps) {
+  const availableRoleOptions = isSuperAdmin
+    ? FORM_ROLE_OPTIONS
+    : FORM_ROLE_OPTIONS.filter((opt) => opt.value !== "admin");
+
   return (
     <>
       <div className="grid grid-cols-2 gap-3">
@@ -37,7 +45,7 @@ export function UserFormAccessFields({
           <CustomSelect
             id="form-role-select"
             value={role}
-            options={FORM_ROLE_OPTIONS}
+            options={availableRoleOptions}
             onChange={onRoleChange}
           />
         </div>
@@ -58,12 +66,21 @@ export function UserFormAccessFields({
         <label htmlFor="form-bidang-select" className={LABEL}>
           Unit Kerja / Bidang <span className="text-[#B91C1C]">*</span>
         </label>
-        <CustomSelect
-          id="form-bidang-select"
-          value={bidangId}
-          options={bidangOptions}
-          onChange={onBidangChange}
-        />
+        {isSuperAdmin ? (
+          <CustomSelect
+            id="form-bidang-select"
+            value={bidangId}
+            options={bidangOptions}
+            onChange={onBidangChange}
+          />
+        ) : (
+          <div className="w-full min-h-[42px] px-3.5 py-2.5 rounded-xl border border-[#DCE4F0] bg-[#F8FAFC] text-xs font-semibold text-[#0E2454] flex items-center justify-between gap-2">
+            <span className="truncate">{lockedBidangName || "Bidang Anda"}</span>
+            <span className="text-[10px] font-medium text-[#64748B] shrink-0">
+              Sesuai bidang Anda
+            </span>
+          </div>
+        )}
       </div>
     </>
   );

@@ -1,8 +1,8 @@
 "use client";
 
 import { notifyAlert } from "@/components/ui/Toast";
-import { useEffect, useState } from "react";
-import { Users, UserCheck, Eye, Edit, Pencil, Trash2, Plus, Printer, Upload, Download, FileText, Search, RotateCcw, GraduationCap, ClipboardList, ClipboardCheck, CheckCircle2, Award } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Users, UserCheck, Eye, Pencil, Trash2, Plus, Printer, Upload, Download, FileText, Search, RotateCcw, GraduationCap, ClipboardList, ClipboardCheck, Award, MoreVertical, ChevronLeft, ChevronRight } from "lucide-react";
 import { getMagangList, deleteMagang, createMagang, updateMagang, uploadMagangNda, submitMagangPenilaian, getBidangs } from "@/services/api";
 import { Modal } from "@/components/ui/Modal";
 import { useAuthStore } from "@/store/useAuthStore";
@@ -685,7 +685,7 @@ export default function MagangDashboard() {
         getBidangs().catch(() => ({ data: [] })),
       ]);
       if (resMagang?.data) {
-        const sorted = [...resMagang.data].sort((a: any, b: any) => (a.id || 0) - (b.id || 0));
+        const sorted = [...resMagang.data].sort((a: any, b: any) => (b.id || 0) - (a.id || 0));
         setMagangs(sorted);
       }
       if (resBidang?.data) {
@@ -855,31 +855,66 @@ export default function MagangDashboard() {
   const [filterBidang, setFilterBidang] = useState<string>("all");
   const [filterStatus, setFilterStatus] = useState<string>("all");
   const [filterSertifikat, setFilterSertifikat] = useState<string>("all");
+  const [sortOrder, setSortOrder] = useState<"newest" | "oldest">("newest");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [openMenuId, setOpenMenuId] = useState<number | null>(null);
+  const menuContainerRef = useRef<HTMLDivElement | null>(null);
 
-  const filteredMagangs = magangs.filter((item) => {
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      const matchNama = (item.nama || "").toLowerCase().includes(q);
-      const matchKampus = (item.nama_kampus || "").toLowerCase().includes(q);
-      if (!matchNama && !matchKampus) return false;
-    }
+  useEffect(() => {
+    if (openMenuId === null) return;
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        menuContainerRef.current &&
+        !menuContainerRef.current.contains(event.target as Node)
+      ) {
+        setOpenMenuId(null);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpenMenuId(null);
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [openMenuId]);
 
-    if (filterBidang !== "all") {
-      const itemBidangId = String(item.bidang_id || item.bidang?.id || "");
-      if (itemBidangId !== filterBidang) return false;
-    }
+  const filteredMagangs = magangs
+    .filter((item) => {
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase();
+        const matchNama = (item.nama || "").toLowerCase().includes(q);
+        const matchKampus = (item.nama_kampus || "").toLowerCase().includes(q);
+        if (!matchNama && !matchKampus) return false;
+      }
 
-    if (filterStatus !== "all") {
-      if (item.status_magang !== filterStatus) return false;
-    }
+      if (filterBidang !== "all") {
+        const itemBidangId = String(item.bidang_id || item.bidang?.id || "");
+        if (itemBidangId !== filterBidang) return false;
+      }
 
-    if (filterSertifikat !== "all") {
-      const cert = item.sertifikat || "Belum menerima";
-      if (cert !== filterSertifikat) return false;
-    }
+      if (filterStatus !== "all") {
+        if (item.status_magang !== filterStatus) return false;
+      }
 
-    return true;
-  });
+      if (filterSertifikat !== "all") {
+        const cert = item.sertifikat || "Belum menerima";
+        if (cert !== filterSertifikat) return false;
+      }
+
+      return true;
+    })
+    .sort((a, b) =>
+      sortOrder === "newest" ? (b.id || 0) - (a.id || 0) : (a.id || 0) - (b.id || 0)
+    );
+
+  const totalPages = Math.max(1, Math.ceil(filteredMagangs.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const startIndex = (safePage - 1) * pageSize;
+  const paginatedMagangs = filteredMagangs.slice(startIndex, startIndex + pageSize);
 
   const isFiltered = searchQuery.trim() !== "" || filterBidang !== "all" || filterStatus !== "all" || filterSertifikat !== "all";
 
@@ -888,6 +923,8 @@ export default function MagangDashboard() {
     setFilterBidang("all");
     setFilterStatus("all");
     setFilterSertifikat("all");
+    setSortOrder("newest");
+    setCurrentPage(1);
   };
 
   const activeMagangs = magangs.filter(m => m.status_magang === 'Sedang magang').length;
@@ -1155,18 +1192,24 @@ export default function MagangDashboard() {
               type="text"
               placeholder="Cari nama atau kampus..."
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setCurrentPage(1);
+              }}
               className="w-full pl-9 pr-3 py-2.5 text-[12.5px] bg-white dark:bg-[#0b1630] border border-slate-200 dark:border-slate-700 rounded-xl focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none transition-all dark:text-slate-200"
             />
           </div>
 
-          <div className="flex flex-col sm:flex-row gap-3 flex-1 lg:justify-end">
+          <div className="flex flex-wrap items-center gap-2.5 flex-1 lg:justify-end">
             <select
               value={filterBidang}
-              onChange={(e) => setFilterBidang(e.target.value)}
-              className="sm:w-[190px] px-3 py-2.5 text-[12.5px] bg-white dark:bg-[#0b1630] border border-slate-200 dark:border-slate-700 rounded-xl focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none transition-all text-slate-700 dark:text-slate-200 cursor-pointer"
+              onChange={(e) => {
+                setFilterBidang(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="sm:w-[175px] px-3 py-2.5 text-[12.5px] bg-white dark:bg-[#0b1630] border border-slate-200 dark:border-slate-700 rounded-xl focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none transition-all text-slate-700 dark:text-slate-200 cursor-pointer"
             >
-              <option value="all">Semua Bidang / Unit Kerja</option>
+              <option value="all">Semua Bidang</option>
               {bidangs.map((b) => (
                 <option key={b.id} value={String(b.id)}>
                   {b.name} ({b.code})
@@ -1176,10 +1219,13 @@ export default function MagangDashboard() {
 
             <select
               value={filterStatus}
-              onChange={(e) => setFilterStatus(e.target.value)}
-              className="sm:w-[190px] px-3 py-2.5 text-[12.5px] bg-white dark:bg-[#0b1630] border border-slate-200 dark:border-slate-700 rounded-xl focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none transition-all text-slate-700 dark:text-slate-200 cursor-pointer"
+              onChange={(e) => {
+                setFilterStatus(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="sm:w-[155px] px-3 py-2.5 text-[12.5px] bg-white dark:bg-[#0b1630] border border-slate-200 dark:border-slate-700 rounded-xl focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none transition-all text-slate-700 dark:text-slate-200 cursor-pointer"
             >
-              <option value="all">Semua Status Magang</option>
+              <option value="all">Semua Status</option>
               <option value="Sedang magang">Sedang magang</option>
               <option value="Selesai magang">Selesai magang</option>
               <option value="Belum mulai">Belum mulai</option>
@@ -1187,19 +1233,35 @@ export default function MagangDashboard() {
 
             <select
               value={filterSertifikat}
-              onChange={(e) => setFilterSertifikat(e.target.value)}
-              className="sm:w-[170px] px-3 py-2.5 text-[12.5px] bg-white dark:bg-[#0b1630] border border-slate-200 dark:border-slate-700 rounded-xl focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none transition-all text-slate-700 dark:text-slate-200 cursor-pointer"
+              onChange={(e) => {
+                setFilterSertifikat(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="sm:w-[155px] px-3 py-2.5 text-[12.5px] bg-white dark:bg-[#0b1630] border border-slate-200 dark:border-slate-700 rounded-xl focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none transition-all text-slate-700 dark:text-slate-200 cursor-pointer"
             >
-              <option value="all">Semua Status Sertifikat</option>
+              <option value="all">Semua Sertifikat</option>
               <option value="Sudah menerima">Sudah menerima</option>
               <option value="Belum menerima">Belum menerima</option>
+            </select>
+
+            <select
+              value={sortOrder}
+              onChange={(e) => {
+                setSortOrder(e.target.value as "newest" | "oldest");
+                setCurrentPage(1);
+              }}
+              aria-label="Urutkan data"
+              className="sm:w-[130px] px-3 py-2.5 text-[12.5px] bg-white dark:bg-[#0b1630] border border-slate-200 dark:border-slate-700 rounded-xl focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none transition-all text-slate-700 dark:text-slate-200 cursor-pointer font-medium"
+            >
+              <option value="newest">Terbaru dulu</option>
+              <option value="oldest">Terlama dulu</option>
             </select>
 
             {isFiltered && (
               <button
                 onClick={handleResetFilter}
                 title="Reset Filter"
-                className="flex items-center justify-center gap-1.5 px-3 py-2.5 text-[12px] font-semibold text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-xl transition-all border border-slate-200 dark:border-slate-700 flex-shrink-0"
+                className="flex items-center justify-center gap-1.5 px-3 py-2.5 text-[12px] font-semibold text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-xl transition-all border border-slate-200 dark:border-slate-700 flex-shrink-0 cursor-pointer"
               >
                 <RotateCcw size={14} />
                 Reset
@@ -1209,142 +1271,275 @@ export default function MagangDashboard() {
         </div>
 
         {/* Tabel */}
-        <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 overflow-hidden bg-white dark:bg-[#0b1630]">
+        <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#0b1630]">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse table-auto">
               <thead>
                 <tr className="bg-[#f1f5fb] dark:bg-slate-900/60 border-b border-slate-200/80 dark:border-slate-800">
-                  <th className="px-3 py-3 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wide w-10 text-center">No</th>
-                  <th className="px-3 py-3 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wide">Nama</th>
-                  <th className="px-3 py-3 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wide">Kampus</th>
+                  <th className="px-3 py-3 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wide w-12 text-center">No</th>
+                  <th className="px-3 py-3 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wide">Peserta</th>
                   <th className="px-3 py-3 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wide">Bidang</th>
                   <th className="px-3 py-3 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wide">Periode</th>
-                  <th className="px-3 py-3 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wide">Status Magang</th>
-                  <th className="px-3 py-3 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wide">Sertifikat</th>
-                  <th className="px-3 py-3 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wide text-center">NDA</th>
-                  <th className="px-3 py-3 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wide text-center w-28">Aksi</th>
+                  <th className="px-3 py-3 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wide">Status</th>
+                  <th className="px-3 py-3 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wide text-right w-36">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {loading ? (
                   <tr>
-                    <td colSpan={9} className="text-center py-10 text-sm text-slate-500">Memuat data...</td>
+                    <td colSpan={6} className="text-center py-10 text-sm text-slate-500">Memuat data...</td>
                   </tr>
-                ) : filteredMagangs.length === 0 ? (
+                ) : paginatedMagangs.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="text-center py-10 text-sm text-slate-500">
+                    <td colSpan={6} className="text-center py-10 text-sm text-slate-500">
                       {isFiltered ? "Tidak ada data anak magang yang sesuai filter" : "Tidak ada data magang"}
                     </td>
                   </tr>
                 ) : (
-                  filteredMagangs.map((item, idx) => (
-                    <tr key={item.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition-colors">
-                      <td className="px-3 py-3 text-[12.5px] text-slate-700 dark:text-slate-300 font-semibold text-center">{idx + 1}</td>
-                      <td className="px-3 py-3 text-[12.5px] font-bold text-slate-800 dark:text-white max-w-[170px]">{item.nama}</td>
-                      <td className="px-3 py-3 text-[12px] text-slate-500 dark:text-slate-400 max-w-[170px] leading-snug">{item.nama_kampus}</td>
-                      <td className="px-3 py-3">
-                        {item.bidang ? (
-                          <span className="inline-block max-w-[170px] text-[11px] font-semibold text-blue-700 bg-blue-50 border border-blue-100 px-2 py-1 rounded-md leading-snug">
-                            {item.bidang.name}
-                          </span>
-                        ) : (
-                          <span className="text-slate-400 text-xs italic">-</span>
-                        )}
-                      </td>
-                      <td className="px-3 py-3 text-[12px] text-slate-600 dark:text-slate-300 whitespace-nowrap">
-                        {formatDate(item.tgl_mulai)} - {formatDate(item.tgl_selesai)}
-                      </td>
-                      <td className="px-3 py-3">
-                        <span className={`inline-flex items-center px-2.5 py-1 rounded-md text-[11px] font-semibold whitespace-nowrap border ${item.status_magang === 'Sedang magang' ? 'bg-blue-50 text-blue-600 border-blue-100' :
-                          item.status_magang === 'Selesai magang' ? 'bg-emerald-50 text-emerald-600 border-emerald-100' :
-                            'bg-slate-50 text-slate-600 border-slate-200'
-                          }`}>
-                          {item.status_magang}
-                        </span>
-                      </td>
-                      <td className="px-3 py-3">
-                        <div className="flex items-center gap-1">
-                          <span className={`inline-flex items-center px-2.5 py-1 rounded-md text-[11px] font-semibold whitespace-nowrap border ${item.sertifikat === 'Sudah menerima' ? 'bg-emerald-50 text-emerald-600 border-emerald-100' : 'bg-red-50 text-red-500 border-red-100'}`}>
-                            {item.sertifikat || 'Belum menerima'}
-                          </span>
-                          {isSertifikatEligible(item.tgl_selesai) && (
+                  paginatedMagangs.map((item, idx) => {
+                    const isGraded = Boolean(
+                      item.penilaian_hasil_file ||
+                        (item.nilai_akhir !== null && item.nilai_akhir !== undefined)
+                    );
+                    const needsGrade = !isGraded && Boolean(item.penilaian_kampus_file);
+                    const canPrintCert = isSertifikatEligible(item.tgl_selesai);
+                    const isMenuOpen = openMenuId === item.id;
+
+                    return (
+                      <tr key={item.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
+                        <td className="px-3 py-3 text-[12.5px] text-slate-500 dark:text-slate-400 font-semibold text-center tabular-nums">
+                          {startIndex + idx + 1}
+                        </td>
+                        <td className="px-3 py-3 min-w-[200px] max-w-[280px]">
+                          <p className="text-[13px] font-bold text-slate-900 dark:text-white leading-snug truncate" title={item.nama}>
+                            {item.nama}
+                          </p>
+                          <p className="text-[11.5px] text-slate-500 dark:text-slate-400 leading-snug truncate mt-0.5" title={item.nama_kampus}>
+                            {item.nama_kampus}
+                          </p>
+                        </td>
+                        <td className="px-3 py-3">
+                          {item.bidang ? (
+                            <span className="inline-block max-w-[175px] text-[11px] font-semibold text-blue-700 bg-blue-50 border border-blue-100 px-2 py-0.5 rounded-md leading-snug">
+                              {item.bidang.code || item.bidang.name}
+                            </span>
+                          ) : (
+                            <span className="text-slate-400 text-xs italic">-</span>
+                          )}
+                        </td>
+                        <td className="px-3 py-3 text-[12px] text-slate-600 dark:text-slate-300 whitespace-nowrap tabular-nums">
+                          {formatDate(item.tgl_mulai)} - {formatDate(item.tgl_selesai)}
+                        </td>
+                        <td className="px-3 py-3">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span
+                              className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold whitespace-nowrap border ${
+                                item.status_magang === "Sedang magang"
+                                  ? "bg-blue-50 text-blue-700 border-blue-200/80"
+                                  : item.status_magang === "Selesai magang"
+                                  ? "bg-emerald-50 text-emerald-700 border-emerald-200/80"
+                                  : "bg-slate-50 text-slate-600 border-slate-200"
+                              }`}
+                            >
+                              {item.status_magang}
+                            </span>
+                            {isGraded ? (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10.5px] font-semibold whitespace-nowrap bg-teal-50 text-teal-700 border border-teal-200/80">
+                                {item.nilai_akhir != null ? `Nilai ${item.nilai_akhir}` : "Dinilai"}
+                              </span>
+                            ) : needsGrade ? (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10.5px] font-semibold whitespace-nowrap bg-amber-50 text-amber-700 border border-amber-200">
+                                Perlu Dinilai
+                              </span>
+                            ) : null}
+                            {item.sertifikat === "Sudah menerima" && (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10.5px] font-semibold whitespace-nowrap bg-emerald-50/70 text-emerald-700 border border-emerald-200/70">
+                                Sertifikat
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="px-3 py-3">
+                          <div className="flex items-center justify-end gap-1.5">
                             <button
-                              onClick={() => handlePrintCertificate(item)}
-                              className="p-1 text-blue-600 hover:bg-blue-50 rounded-md transition-colors"
-                              title="Cetak Sertifikat Magang"
+                              type="button"
+                              onClick={() => handleOpenModal("view", item)}
+                              className="h-8 px-2.5 inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-blue-700 bg-blue-50 border border-blue-200/80 hover:bg-blue-100 rounded-lg transition-colors cursor-pointer"
+                              title="Lihat Detail & Dokumen"
                             >
-                              <Printer size={14} />
+                              <Eye size={13} />
+                              <span>Detail</span>
                             </button>
-                          )}
-                        </div>
-                      </td>
-                      <td className="px-3 py-3">
-                        <div className="flex items-center justify-center gap-1">
-                          <button
-                            onClick={() => handleOpenNdaModalForMagang(item.id)}
-                            className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-md transition-colors"
-                            title="Cetak Surat NDA"
-                          >
-                            <FileText size={15} />
-                          </button>
-                          <button
-                            onClick={() => handleOpenUploadNdaModal(item)}
-                            className={`p-1.5 rounded-md transition-colors ${item.nda_file ? 'text-emerald-600 hover:bg-emerald-50' : 'text-blue-600 hover:bg-blue-50'}`}
-                            title={item.nda_file ? "Ganti File NDA" : "Upload File NDA"}
-                          >
-                            <Upload size={15} />
-                          </button>
-                          {item.nda_file && (
-                            <a
-                              href={item.nda_file}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-md transition-colors"
-                              title="Unduh / Lihat Dokumen NDA"
+                            <button
+                              type="button"
+                              onClick={() => handleOpenPenilaianModal(item)}
+                              className={`w-8 h-8 flex items-center justify-center rounded-lg border transition-colors cursor-pointer ${
+                                isGraded
+                                  ? "text-emerald-700 bg-emerald-50 border-emerald-200 hover:bg-emerald-100"
+                                  : needsGrade
+                                  ? "text-amber-700 bg-amber-50 border-amber-300 hover:bg-amber-100"
+                                  : "text-slate-600 bg-slate-50 border-slate-200 hover:bg-slate-100"
+                              }`}
+                              title={
+                                isGraded
+                                  ? `Sudah Dinilai${item.nilai_akhir != null ? ` (${item.nilai_akhir})` : ""} - Klik untuk ubah`
+                                  : needsGrade
+                                  ? "Form Penilaian Kampus tersedia - Klik untuk beri nilai"
+                                  : "Input Penilaian Magang"
+                              }
                             >
-                              <Download size={15} />
-                            </a>
-                          )}
-                        </div>
-                      </td>
-                      <td className="px-3 py-3">
-                        <div className="flex items-center justify-center gap-1.5">
-                          <button
-                            onClick={() => handleOpenPenilaianModal(item)}
-                            className={`w-7 h-7 flex items-center justify-center rounded-md border transition-colors cursor-pointer ${
-                              item.penilaian_hasil_file || (item.nilai_akhir !== null && item.nilai_akhir !== undefined)
-                                ? "text-emerald-700 bg-emerald-50 border-emerald-200 hover:bg-emerald-100"
-                                : item.penilaian_kampus_file
-                                ? "text-amber-700 bg-amber-50 border-amber-200 hover:bg-amber-100"
-                                : "text-slate-600 bg-slate-50 border-slate-200 hover:bg-slate-100"
-                            }`}
-                            title={
-                              item.penilaian_hasil_file || (item.nilai_akhir !== null && item.nilai_akhir !== undefined)
-                                ? `Sudah Dinilai${item.nilai_akhir != null ? ` (${item.nilai_akhir})` : ""} - Klik untuk ubah`
-                                : item.penilaian_kampus_file
-                                ? "Form Penilaian Kampus tersedia - Klik untuk beri nilai"
-                                : "Input Penilaian Magang"
-                            }
-                          >
-                            <ClipboardCheck size={14} />
-                          </button>
-                          <button onClick={() => handleOpenModal("view", item)} className="w-7 h-7 flex items-center justify-center text-blue-600 bg-blue-50/60 border border-blue-100 hover:bg-blue-100 rounded-md transition-colors" title="Lihat Detail">
-                            <Eye size={14} />
-                          </button>
-                          <button onClick={() => handleOpenModal("edit", item)} className="w-7 h-7 flex items-center justify-center text-blue-600 bg-blue-50/60 border border-blue-100 hover:bg-blue-100 rounded-md transition-colors" title="Edit">
-                            <Pencil size={13} />
-                          </button>
-                          <button onClick={() => handleDelete(item.id)} className="w-7 h-7 flex items-center justify-center text-red-500 hover:bg-red-50 rounded-md transition-colors" title="Hapus">
-                            <Trash2 size={14} />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))
+                              <ClipboardCheck size={14} />
+                            </button>
+
+                            <div
+                              className="relative"
+                              ref={isMenuOpen ? menuContainerRef : null}
+                            >
+                              <button
+                                type="button"
+                                onClick={() => setOpenMenuId(isMenuOpen ? null : item.id)}
+                                aria-label="Menu aksi lainnya"
+                                aria-expanded={isMenuOpen}
+                                className={`w-8 h-8 flex items-center justify-center rounded-lg border transition-colors cursor-pointer ${
+                                  isMenuOpen
+                                    ? "bg-slate-900 text-white border-slate-900"
+                                    : "text-slate-600 bg-white border-slate-200 hover:bg-slate-100"
+                                }`}
+                                title="Aksi lainnya"
+                              >
+                                <MoreVertical size={14} />
+                              </button>
+
+                              {isMenuOpen && (
+                                <div
+                                  className={`absolute right-0 w-48 rounded-xl bg-white dark:bg-[#0b1630] border border-slate-200 dark:border-slate-700 shadow-lg py-1.5 z-30 ${
+                                    idx >= paginatedMagangs.length - 2 && paginatedMagangs.length > 3
+                                      ? "bottom-full mb-1.5"
+                                      : "top-full mt-1.5"
+                                  }`}
+                                >
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setOpenMenuId(null);
+                                      handleOpenModal("edit", item);
+                                    }}
+                                    className="w-full px-3.5 py-2 text-left text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2.5 cursor-pointer"
+                                  >
+                                    <Pencil size={13} className="text-blue-600" />
+                                    <span>Edit Data</span>
+                                  </button>
+                                  {canPrintCert && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setOpenMenuId(null);
+                                        handlePrintCertificate(item);
+                                      }}
+                                      className="w-full px-3.5 py-2 text-left text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2.5 cursor-pointer"
+                                    >
+                                      <Printer size={13} className="text-emerald-600" />
+                                      <span>Cetak Sertifikat</span>
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setOpenMenuId(null);
+                                      handleOpenNdaModalForMagang(item.id);
+                                    }}
+                                    className="w-full px-3.5 py-2 text-left text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2.5 cursor-pointer"
+                                  >
+                                    <FileText size={13} className="text-slate-600" />
+                                    <span>Cetak Surat NDA</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setOpenMenuId(null);
+                                      handleOpenUploadNdaModal(item);
+                                    }}
+                                    className="w-full px-3.5 py-2 text-left text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2.5 cursor-pointer"
+                                  >
+                                    <Upload size={13} className="text-slate-600" />
+                                    <span>{item.nda_file ? "Ganti File NDA" : "Upload File NDA"}</span>
+                                  </button>
+                                  <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setOpenMenuId(null);
+                                      handleDelete(item.id);
+                                    }}
+                                    className="w-full px-3.5 py-2 text-left text-xs font-semibold text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 flex items-center gap-2.5 cursor-pointer"
+                                  >
+                                    <Trash2 size={13} />
+                                    <span>Hapus Data</span>
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
           </div>
+
+          {/* Pagination Footer */}
+          {!loading && filteredMagangs.length > 0 && (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 border-t border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/30 rounded-b-2xl">
+              <div className="flex items-center gap-3 text-xs text-slate-600 dark:text-slate-400">
+                <span>
+                  Menampilkan <strong className="text-slate-800 dark:text-white">{startIndex + 1}</strong>–
+                  <strong className="text-slate-800 dark:text-white">
+                    {Math.min(startIndex + pageSize, filteredMagangs.length)}
+                  </strong>{" "}
+                  dari <strong className="text-slate-800 dark:text-white">{filteredMagangs.length}</strong> data
+                </span>
+                <select
+                  value={pageSize}
+                  onChange={(e) => {
+                    setPageSize(Number(e.target.value));
+                    setCurrentPage(1);
+                  }}
+                  aria-label="Jumlah baris per halaman"
+                  className="px-2 py-1 text-xs bg-white dark:bg-[#0b1630] border border-slate-200 dark:border-slate-700 rounded-lg text-slate-700 dark:text-slate-200 cursor-pointer"
+                >
+                  <option value={10}>10 / hal</option>
+                  <option value={25}>25 / hal</option>
+                  <option value={50}>50 / hal</option>
+                </select>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={safePage <= 1}
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  className="h-8 px-2.5 inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0b1630] text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  <ChevronLeft size={14} />
+                  <span>Sebelumnya</span>
+                </button>
+                <span className="px-2.5 text-xs font-semibold text-slate-700 dark:text-slate-300 tabular-nums">
+                  Hal {safePage} / {totalPages}
+                </span>
+                <button
+                  type="button"
+                  disabled={safePage >= totalPages}
+                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                  className="h-8 px-2.5 inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0b1630] text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  <span>Berikutnya</span>
+                  <ChevronRight size={14} />
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
@@ -1438,6 +1633,60 @@ export default function MagangDashboard() {
             <div className="grid grid-cols-3 pb-3">
               <span className="text-slate-500 font-medium">Keterangan</span>
               <span className="col-span-2 font-semibold text-slate-900 whitespace-pre-line">{selectedMagang.keterangan || "-"}</span>
+            </div>
+
+            <div className="pt-4 border-t border-slate-200 flex flex-wrap items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsModalOpen(false);
+                  handleOpenPenilaianModal(selectedMagang);
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition-colors cursor-pointer"
+              >
+                <ClipboardCheck size={14} />
+                <span>Beri Penilaian</span>
+              </button>
+              {isSertifikatEligible(selectedMagang.tgl_selesai) && (
+                <button
+                  type="button"
+                  onClick={() => handlePrintCertificate(selectedMagang)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 transition-colors cursor-pointer"
+                >
+                  <Printer size={14} />
+                  <span>Cetak Sertifikat</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setIsModalOpen(false);
+                  handleOpenNdaModalForMagang(selectedMagang.id);
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors cursor-pointer"
+              >
+                <FileText size={14} />
+                <span>Cetak NDA</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsModalOpen(false);
+                  handleOpenUploadNdaModal(selectedMagang);
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors cursor-pointer"
+              >
+                <Upload size={14} />
+                <span>{selectedMagang.nda_file ? "Ganti NDA" : "Upload NDA"}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleOpenModal("edit", selectedMagang)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#0E2454] text-white hover:bg-[#163473] transition-colors cursor-pointer"
+              >
+                <Pencil size={14} />
+                <span>Edit Data</span>
+              </button>
             </div>
           </div>
         ) : (
