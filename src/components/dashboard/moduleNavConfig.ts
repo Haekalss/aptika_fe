@@ -312,6 +312,9 @@ const SINGLE_MODULE_PREFIXES: Array<{ id: string; prefix: string }> = [
   { id: "magang", prefix: "/magang" },
   { id: "manajemen-tugas-digital", prefix: "/manajementugasdigital" },
   { id: "data-master", prefix: "/master" },
+  { id: "admin-users", prefix: "/admin/users" },
+  { id: "admin-service-matrix", prefix: "/admin/service-matrix" },
+  { id: "admin-bidang-services", prefix: "/admin/bidang-services" },
 ];
 
 function matchesBasePath(pathname: string, base: string): boolean {
@@ -340,7 +343,13 @@ export function resolveActiveModuleId(pathname: string): string | null {
 
 export function isPersistentWorkspaceRoute(pathname: string): boolean {
   if (!pathname || pathname.includes("/print")) return false;
-  if (pathname === "/dashboard" || pathname === "/profile") return true;
+  if (
+    pathname === "/dashboard" ||
+    pathname === "/profile" ||
+    pathname.startsWith("/admin")
+  ) {
+    return true;
+  }
   return resolveActiveModuleId(pathname) !== null;
 }
 

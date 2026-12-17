@@ -4,8 +4,7 @@
  */
 export const NAV_KEYWORDS: Record<string, string[]> = {
   // === ADMIN ===
-  "/admin/dashboard": ["admin", "panel admin", "beranda admin"],
-  "/admin/users": ["user", "akun", "pengguna", "kelola user", "role", "manajemen user"],
+  "/admin/users": ["admin", "panel admin", "user", "akun", "pengguna", "kelola user", "role", "manajemen user"],
   "/admin/bidang-services": ["bidang", "layanan bidang"],
   "/admin/service-matrix": ["matriks", "service matrix", "hak layanan"],
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { notifyAlert } from "@/components/ui/Toast";
 import React, { useEffect, useRef, useState } from "react";
 import {
   Bold,
@@ -100,7 +101,7 @@ export function RichTextEditor({
     const file = e.target.files?.[0];
     if (file) {
       if (file.size > 5 * 1024 * 1024) {
-        alert("Ukuran file gambar maksimal 5MB");
+        notifyAlert("Ukuran file gambar maksimal 5MB");
         return;
       }
       const reader = new FileReader();

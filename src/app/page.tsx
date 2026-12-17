@@ -63,11 +63,8 @@ export default function Home() {
 
       const authState = useAuthStore.getState();
       const resolvedRole = loggedUser?.role || authState.user?.role;
-      const isAdmin = resolvedRole === "admin" || authState.isAdminAptika;
 
-      if (isAdmin) {
-        router.push("/admin");
-      } else if (resolvedRole === "magang") {
+      if (resolvedRole === "magang") {
         router.push("/portal-magang");
       } else {
         router.push("/dashboard");

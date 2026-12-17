@@ -1,3 +1,4 @@
+import { notifyAlert } from "@/components/ui/Toast";
 import React, { memo, useState, useEffect, useMemo } from "react";
 import { X, Server, CheckCircle2, Loader2, FileDown } from "lucide-react";
 import { DataCenterAssetItem, LaporanKerusakanItem } from "@/services/api";
@@ -111,7 +112,7 @@ export const LaporanFormModal = memo(({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.aset_id || !formData.jenis_kerusakan?.trim()) {
-      alert("Mohon pilih aset dan jelaskan jenis kerusakan terlebih dahulu.");
+      notifyAlert("Mohon pilih aset dan jelaskan jenis kerusakan terlebih dahulu.");
       return;
     }
 
@@ -124,7 +125,7 @@ export const LaporanFormModal = memo(({
         (err as { response?: { data?: { message?: string } }; message?: string })?.response?.data?.message ||
         (err as Error)?.message ||
         "Terjadi kesalahan saat menyimpan data.";
-      alert("Gagal menyimpan data: " + errorMsg);
+      notifyAlert("Gagal menyimpan data: " + errorMsg);
     } finally {
       setIsSubmitting(false);
     }

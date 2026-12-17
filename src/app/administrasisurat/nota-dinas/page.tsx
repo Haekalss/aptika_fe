@@ -10,7 +10,7 @@ import {
 import { getNotaDinasList, deleteNotaDinas, createNotaDinas, updateNotaDinas, exportNotaDinas } from "@/services/api";
 import { Pagination } from "@/components/ui/Pagination";
 import { RichTextEditor, FormattedContentViewer } from "@/components/ui/RichTextEditor";
-import { showToast } from "@/components/ui/Toast";
+import { showToast, notifyAlert } from "@/components/ui/Toast";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 
 const formatDate = (dateString?: string) => {
@@ -159,7 +159,7 @@ export default function NotaDinasPage() {
         await deleteNotaDinas(id);
         fetchData();
       } catch (error) {
-        alert("Gagal menghapus Nota Dinas");
+        notifyAlert("Gagal menghapus Nota Dinas");
       }
     }
   };
@@ -295,7 +295,7 @@ export default function NotaDinasPage() {
       link.parentNode?.removeChild(link);
     } catch (error) {
       console.error("Export failed", error);
-      alert("Gagal mendownload export data.");
+      notifyAlert("Gagal mendownload export data.");
     }
   };
 

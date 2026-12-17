@@ -1,5 +1,6 @@
 "use client";
 
+import { notifyAlert } from "@/components/ui/Toast";
 import React, { Suspense, useState, useEffect, useRef, useMemo } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ModuleWorkspaceShell } from "@/components/layout/ModuleWorkspaceShell";
@@ -357,7 +358,7 @@ function WaBotDashboardContent() {
         setNewReply("");
       }
     } catch {
-      alert("Gagal menyimpan aturan automation. Pastikan server wa-bot menyala.");
+      notifyAlert("Gagal menyimpan aturan automation. Pastikan server wa-bot menyala.");
     }
   };
 
@@ -367,13 +368,13 @@ function WaBotDashboardContent() {
       const data = await res.json();
       if (data.success) setAutomations(data.automations);
     } catch {
-      alert("Gagal menghapus aturan.");
+      notifyAlert("Gagal menghapus aturan.");
     }
   };
 
   const handleAddAgenda = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!agendaKegiatan.trim()) return alert("Nama kegiatan wajib diisi.");
+    if (!agendaKegiatan.trim()) return notifyAlert("Nama kegiatan wajib diisi.");
     try {
       const res = await fetch(`${BOT_API}/agendas`, {
         method: "POST",
@@ -396,7 +397,7 @@ function WaBotDashboardContent() {
         setAgendaPeserta("");
       }
     } catch {
-      alert("Gagal menyimpan agenda. Pastikan server wa-bot menyala.");
+      notifyAlert("Gagal menyimpan agenda. Pastikan server wa-bot menyala.");
     }
   };
 
@@ -406,12 +407,12 @@ function WaBotDashboardContent() {
       const data = await res.json();
       if (data.success) setAgendas(data.agendas);
     } catch {
-      alert("Gagal menghapus agenda.");
+      notifyAlert("Gagal menghapus agenda.");
     }
   };
 
   const handleBroadcastAgendas = async () => {
-    if (!selectedGroupJid) return alert("Pilih grup tujuan terlebih dahulu.");
+    if (!selectedGroupJid) return notifyAlert("Pilih grup tujuan terlebih dahulu.");
     setBroadcastingAgendas(true);
     try {
       const res = await fetch(`${BOT_API}/agendas/broadcast`, {
@@ -422,12 +423,12 @@ function WaBotDashboardContent() {
       const data = await res.json();
       if (data.success) {
         setAgendas(data.agendas);
-        alert("Agenda Bidang Aptika berhasil dikirim ke grup WhatsApp!");
+        notifyAlert("Agenda Bidang Aptika berhasil dikirim ke grup WhatsApp!");
       } else {
-        alert("Gagal: " + data.error);
+        notifyAlert("Gagal: " + data.error);
       }
     } catch {
-      alert("Gagal menghubungi server bot.");
+      notifyAlert("Gagal menghubungi server bot.");
     } finally {
       setBroadcastingAgendas(false);
     }
@@ -443,7 +444,7 @@ function WaBotDashboardContent() {
     e.preventDefault();
     const target = sendMode === "group" ? selectedGroupJid : customTarget;
     if (!target || !waMessage.trim()) {
-      alert("Pilih target dan isi pesan terlebih dahulu.");
+      notifyAlert("Pilih target dan isi pesan terlebih dahulu.");
       return;
     }
     setShowConfirmModal(true);
@@ -463,12 +464,12 @@ function WaBotDashboardContent() {
         setWaMessage("");
         setShowConfirmModal(false);
         fetchAllData();
-        alert("Pesan berhasil dikirim ke WhatsApp!");
+        notifyAlert("Pesan berhasil dikirim ke WhatsApp!");
       } else {
-        alert("Gagal: " + data.error);
+        notifyAlert("Gagal: " + data.error);
       }
     } catch {
-      alert("Terjadi kesalahan koneksi ke server bot.");
+      notifyAlert("Terjadi kesalahan koneksi ke server bot.");
     } finally {
       setSendingWa(false);
     }
@@ -481,13 +482,13 @@ function WaBotDashboardContent() {
       const res = await fetch(`${BOT_API}/logout`, { method: "POST" });
       const data = await res.json();
       if (data.success) {
-        alert("Sesi WhatsApp berhasil diputus.");
+        notifyAlert("Sesi WhatsApp berhasil diputus.");
         fetchAllData();
       } else {
-        alert("Gagal logout: " + data.error);
+        notifyAlert("Gagal logout: " + data.error);
       }
     } catch {
-      alert("Gagal menghubungi server bot.");
+      notifyAlert("Gagal menghubungi server bot.");
     } finally {
       setLoggingOut(false);
     }

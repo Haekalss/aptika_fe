@@ -1,5 +1,6 @@
 "use client";
 
+import { notifyAlert } from "@/components/ui/Toast";
 import { useState, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -268,7 +269,7 @@ function EditPageContent() {
 
   const handleSubmit = async () => {
     if (!selectedMonth) {
-      alert("Silakan pilih bulan terlebih dahulu.");
+      notifyAlert("Silakan pilih bulan terlebih dahulu.");
       return;
     }
     setLoading(true);
@@ -398,7 +399,7 @@ function EditPageContent() {
     } catch (err: any) {
       console.error(err);
       const serverMessage = err.response?.data?.errors?.month?.[0] || err.response?.data?.message || "Gagal menyimpan data.";
-      alert(serverMessage);
+      notifyAlert(serverMessage);
     } finally {
       setLoading(false);
     }

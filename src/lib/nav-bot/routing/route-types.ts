@@ -75,10 +75,10 @@ export const MAIN_MODULES: MainModuleItem[] = [
   },
   {
     id: "admin",
-    title: "Panel Admin",
-    description: "Kelola user, bidang & service matrix",
+    title: "Administrasi",
+    description: "Kelola pengguna, bidang & matriks layanan",
     allowedRoles: ["admin"],
-    defaultPath: "/admin/dashboard",
+    defaultPath: "/admin/users",
     prefixes: ["/admin"],
   },
 ];

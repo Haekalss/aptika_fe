@@ -11,7 +11,7 @@ import {
 } from "@/services/api";
 import { Pagination } from "@/components/ui/Pagination";
 import { RichTextEditor, FormattedContentViewer } from "@/components/ui/RichTextEditor";
-import { showToast } from "@/components/ui/Toast";
+import { showToast, notifyAlert } from "@/components/ui/Toast";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 
 const getSeverityBadge = (level?: string) => {
@@ -232,7 +232,7 @@ export default function KerentananPage() {
       link.parentNode?.removeChild(link);
     } catch (error) {
       console.error("Export failed", error);
-      alert("Gagal mendownload export data.");
+      notifyAlert("Gagal mendownload export data.");
     }
   };
 

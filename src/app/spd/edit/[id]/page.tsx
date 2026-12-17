@@ -14,7 +14,7 @@ import {
   getAlatAngkutanList,
   deleteAlatAngkutan,
 } from "@/services/api";
-import { showToast } from "@/components/ui/Toast";
+import { showToast, notifyAlert } from "@/components/ui/Toast";
 import {
   RekeningModal,
   AlatAngkutanModal,
@@ -347,15 +347,15 @@ export default function SpdEditPage({ params }: EditPageProps) {
   const handleSubmit = async () => {
     const validS = staffList.filter((s) => s.nama.trim() && s.nip.trim());
     if (!kegiatan || !tujuan || !tglBerangkat || !tglKembali) {
-      alert("Mohon lengkapi data detail perjalanan!");
+      notifyAlert("Mohon lengkapi data detail perjalanan!");
       return;
     }
     if (validS.length < 1) {
-      alert("Minimal 1 staff harus diisi!");
+      notifyAlert("Minimal 1 staff harus diisi!");
       return;
     }
     if (!detailId) {
-      alert("ID detail perjalanan tidak ditemukan!");
+      notifyAlert("ID detail perjalanan tidak ditemukan!");
       return;
     }
     
@@ -440,11 +440,11 @@ export default function SpdEditPage({ params }: EditPageProps) {
         await createSpdPeserta({ detail_perjalanan_id: detailId, pegawai_id: participantIds });
       }
 
-      alert("Usulan SPD berhasil diperbarui!");
+      notifyAlert("Usulan SPD berhasil diperbarui!");
       router.push("/spd");
     } catch (err: any) {
       console.error(err);
-      alert("Gagal memperbarui usulan SPD. Periksa koneksi dan coba lagi.");
+      notifyAlert("Gagal memperbarui usulan SPD. Periksa koneksi dan coba lagi.");
     } finally {
       setSubmitting(false);
     }

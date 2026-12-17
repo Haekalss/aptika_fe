@@ -1,5 +1,6 @@
 "use client";
 
+import { notifyAlert } from "@/components/ui/Toast";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -118,7 +119,7 @@ export default function DashboardIntegrasi() {
       a.href = url;
       a.download = `APTIKA_Tools_${TEAM_LABEL}_${currentYear}.xlsx`;
       a.click();
-    } catch { alert("Gagal mengunduh. Pastikan BE aktif."); }
+    } catch { notifyAlert("Gagal mengunduh. Pastikan BE aktif."); }
   };
 
   const handleUnduhBulanan = async (year: number, month: number) => {
@@ -130,7 +131,7 @@ export default function DashboardIntegrasi() {
       a.download = `APTIKA_Tools_${TEAM_LABEL}_${year}_${MONTHS[month - 1]}.xlsx`;
       a.click();
     } catch {
-      alert("Gagal mengunduh data bulanan. Pastikan BE aktif.");
+      notifyAlert("Gagal mengunduh data bulanan. Pastikan BE aktif.");
     }
   };
 

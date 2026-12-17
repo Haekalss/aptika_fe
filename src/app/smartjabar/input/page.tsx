@@ -1,5 +1,6 @@
 "use client";
 
+import { notifyAlert } from "@/components/ui/Toast";
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -137,7 +138,7 @@ export default function SmartInputPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedMonth) {
-      alert("Silakan pilih bulan rekapitulasi terlebih dahulu.");
+      notifyAlert("Silakan pilih bulan rekapitulasi terlebih dahulu.");
       return;
     }
     setLoading(true);
@@ -179,7 +180,7 @@ export default function SmartInputPage() {
     } catch (err: any) {
       console.error(err);
       const serverMessage = err.response?.data?.errors?.month?.[0] || err.response?.data?.message || "Gagal menyimpan data ke backend API. Pastikan data valid.";
-      alert(serverMessage);
+      notifyAlert(serverMessage);
     } finally {
       setLoading(false);
     }

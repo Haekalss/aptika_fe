@@ -1,5 +1,6 @@
 "use client";
 
+import { notifyAlert } from "@/components/ui/Toast";
 import { useState, useEffect, useCallback, useMemo } from "react";
 import ServiceRouteGuard from "@/components/auth/ServiceRouteGuard";
 import { useAuthStore } from "@/store/useAuthStore";
@@ -113,7 +114,7 @@ export default function SmkiLaporanKerusakanPage() {
   const handleExportSingle = async (report: LaporanKerusakanItem) => {
     if (!report.id) return;
     if (report.status !== "Closed") {
-      alert("Dokumen belum dapat diekspor. Laporan harus divalidasi dan disahkan (Closed) terlebih dahulu oleh Supervisor.");
+      notifyAlert("Dokumen belum dapat diekspor. Laporan harus divalidasi dan disahkan (Closed) terlebih dahulu oleh Supervisor.");
       return;
     }
     try {
@@ -125,7 +126,7 @@ export default function SmkiLaporanKerusakanPage() {
       const errorMsg =
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
         "Gagal mengekspor dokumen. Pastikan laporan telah disahkan.";
-      alert(errorMsg);
+      notifyAlert(errorMsg);
     }
   };
 
@@ -142,7 +143,7 @@ export default function SmkiLaporanKerusakanPage() {
       const errorMsg =
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
         "Gagal mengekspor data. Pastikan terdapat laporan yang telah disahkan (Closed).";
-      alert(errorMsg);
+      notifyAlert(errorMsg);
     } finally {
       setIsExportingBatch(false);
     }
@@ -155,7 +156,7 @@ export default function SmkiLaporanKerusakanPage() {
 
   const handleEdit = (item: LaporanKerusakanItem) => {
     if (item.status === "Closed" && !isSupervisor) {
-      alert("Laporan kerusakan ini telah divalidasi dan disahkan (Closed) oleh Supervisor. Anda tidak dapat mengubah data ini.");
+      notifyAlert("Laporan kerusakan ini telah divalidasi dan disahkan (Closed) oleh Supervisor. Anda tidak dapat mengubah data ini.");
       return;
     }
     setFormEditItem(item);
@@ -167,11 +168,11 @@ export default function SmkiLaporanKerusakanPage() {
     if (data.id) {
       const res = await updateLaporanKerusakan(data.id, data);
       savedItem = res?.data || data;
-      alert("Laporan kerusakan berhasil diperbarui!");
+      notifyAlert("Laporan kerusakan berhasil diperbarui!");
     } else {
       const res = await createLaporanKerusakan(data);
       savedItem = res?.data || data;
-      alert("Laporan kerusakan baru berhasil dikirim!");
+      notifyAlert("Laporan kerusakan baru berhasil dikirim!");
     }
 
     if (autoExport && savedItem?.id) {
@@ -187,7 +188,7 @@ export default function SmkiLaporanKerusakanPage() {
       fetchReports();
     } catch (err) {
       console.error("Gagal menghapus laporan kerusakan:", err);
-      alert("Gagal menghapus laporan kerusakan.");
+      notifyAlert("Gagal menghapus laporan kerusakan.");
     }
   };
 
@@ -195,12 +196,12 @@ export default function SmkiLaporanKerusakanPage() {
     if (!selectedReport?.id) return;
     try {
       await validateLaporanKerusakan(selectedReport.id, { valid, catatan_validasi: catatan });
-      alert(valid ? "Laporan telah disetujui (Closed)." : "Laporan ditolak dan dikembalikan ke teknisi.");
+      notifyAlert(valid ? "Laporan telah disetujui (Closed)." : "Laporan ditolak dan dikembalikan ke teknisi.");
       setIsDetailOpen(false);
       fetchReports();
     } catch (err) {
       console.error("Gagal memproses validasi laporan:", err);
-      alert("Gagal memproses validasi laporan.");
+      notifyAlert("Gagal memproses validasi laporan.");
     }
   };
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { notifyAlert } from "@/components/ui/Toast";
 import { useEffect, useState, use } from "react";
 import { useRouter } from "next/navigation";
 import { getSpdById, fromApiSpdItem } from "@/services/api";
@@ -77,7 +78,7 @@ export default function VisumFormPage({ params }: VisumFormPageProps) {
 
   const handleCetak = () => {
     if (!lokasi || !tglBerangkat || !tglKedatangan || !nama || !nip || !pangkat || !jabatan) {
-      alert("Mohon lengkapi semua field formulir!");
+      notifyAlert("Mohon lengkapi semua field formulir!");
       return;
     }
 

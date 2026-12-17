@@ -1,5 +1,6 @@
 'use client';
 
+import { notifyAlert } from "@/components/ui/Toast";
 import React, { useState, useEffect } from 'react';
 import { FormPerubahanIT } from './types';
 import { useRouter } from 'next/navigation';
@@ -89,12 +90,12 @@ export default function DetailView({ data, apiUrl, onBack }: DetailViewProps) {
         // Rollback status lokal jika request gagal
         setLocalStatus(data.status ?? null);
         setUpdatingStatus(null);
-        alert(`Gagal memperbarui status.`);
+        notifyAlert(`Gagal memperbarui status.`);
       }
     } catch (err: any) {
       setLocalStatus(data.status ?? null);
       setUpdatingStatus(null);
-      alert('Terjadi kesalahan jaringan saat menghubungi API backend.');
+      notifyAlert('Terjadi kesalahan jaringan saat menghubungi API backend.');
     }
   };
 
@@ -107,7 +108,7 @@ export default function DetailView({ data, apiUrl, onBack }: DetailViewProps) {
     if (apiUrl && data.id) {
       window.open(`${apiUrl}/form-perubahan-it/${data.id}/pdf`, '_blank');
     } else {
-      alert("API URL atau ID Data tidak ditemukan.");
+      notifyAlert("API URL atau ID Data tidak ditemukan.");
     }
   };
 

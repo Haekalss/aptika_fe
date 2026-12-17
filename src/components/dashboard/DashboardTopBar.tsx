@@ -122,6 +122,30 @@ function TopBarBreadcrumb() {
           />
           <span className="font-bold text-white truncate">Profil Saya</span>
         </>
+      ) : pathname.startsWith("/admin/") ? (
+        <>
+          <button
+            type="button"
+            onClick={() => router.push("/dashboard")}
+            className="font-semibold text-[#93C5FD] hover:text-white transition-colors truncate cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FACC15] rounded"
+          >
+            Administrasi
+          </button>
+          <ChevronRight
+            size={14}
+            aria-hidden="true"
+            className="text-white/40 shrink-0"
+          />
+          <span className="font-bold text-white truncate">
+            {pathname.startsWith("/admin/users")
+              ? "Manajemen Pengguna"
+              : pathname.startsWith("/admin/service-matrix")
+              ? "Matriks Layanan"
+              : pathname.startsWith("/admin/bidang-services")
+              ? "Layanan Bidang"
+              : "Detail Perubahan TI"}
+          </span>
+        </>
       ) : (
         <LiveDateTimeLabel />
       )}

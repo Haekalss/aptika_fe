@@ -1,5 +1,6 @@
 "use client";
 
+import { notifyAlert } from "@/components/ui/Toast";
 import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { updateAppReplication, updateMentoringPerformance, getAppReplications, getMentoringPerformances, createAppReplication, createMentoringPerformance } from "@/services/api";
@@ -207,7 +208,7 @@ function EditPageContent() {
     } catch (err: any) {
       console.error(err);
       const serverMessage = err.response?.data?.errors?.month?.[0] || err.response?.data?.message || "Gagal menyimpan data.";
-      alert(serverMessage);
+      notifyAlert(serverMessage);
     } finally {
       setLoading(false);
     }

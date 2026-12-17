@@ -52,6 +52,7 @@ export function PersistentAppShell({ children }: { children: React.ReactNode }) 
     mounted,
     initialized,
     services,
+    isAdmin,
     isSuperAdmin,
     isMagang,
     hasServicePermission,
@@ -123,6 +124,8 @@ export function PersistentAppShell({ children }: { children: React.ReactNode }) 
           <Suspense fallback={null}>
             <DashboardGlobalRail
               cards={activeCards}
+              isAdmin={isAdmin}
+              isSuperAdmin={isSuperAdmin}
               mobileOpen={mobileRailOpen}
               onCloseMobile={() => setMobileRailOpen(false)}
               onNavigate={(path) => router.push(path)}

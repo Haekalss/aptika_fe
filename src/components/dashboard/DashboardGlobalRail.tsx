@@ -11,6 +11,7 @@ import {
   ShieldCheck,
   Database,
   MessageSquare,
+  ToggleRight,
   LogOut,
   ChevronRight,
   ChevronLeft,
@@ -40,6 +41,8 @@ const MODULE_ICONS: Record<string, React.ElementType> = {
 
 interface DashboardGlobalRailProps {
   cards?: DashboardCardItem[];
+  isAdmin?: boolean;
+  isSuperAdmin?: boolean;
   mobileOpen: boolean;
   onCloseMobile: () => void;
   onNavigate: (path: string) => void;
@@ -48,6 +51,8 @@ interface DashboardGlobalRailProps {
 
 export function DashboardGlobalRail({
   cards = [],
+  isAdmin = false,
+  isSuperAdmin = false,
   mobileOpen,
   onCloseMobile,
   onNavigate,
@@ -297,6 +302,87 @@ export function DashboardGlobalRail({
                   );
                 })}
               </ul>
+
+              {isAdmin && (
+                <div className="relative z-10 mt-3 pt-3 border-t border-white/10">
+                  <p className="px-3.5 mb-2 text-[10px] font-bold uppercase tracking-[0.12em] text-[#93C5FD]">
+                    Administrasi
+                  </p>
+                  <ul className="space-y-1 pb-2">
+                    <li>
+                      <button
+                        ref={setRootItemRef("admin-users")}
+                        type="button"
+                        tabIndex={isFocused ? -1 : 0}
+                        aria-current={
+                          activeRootPillKey === "admin-users"
+                            ? "page"
+                            : undefined
+                        }
+                        onMouseEnter={() => router.prefetch("/admin/users")}
+                        onClick={() => {
+                          setExpandedModuleId(null);
+                          go("/admin/users");
+                        }}
+                        className={`w-full min-h-[42px] px-3.5 rounded-xl text-[13px] flex items-center gap-3 transition-colors duration-200 cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FACC15] ${
+                          activeRootPillKey === "admin-users"
+                            ? "text-[#0E2454] font-bold"
+                            : "text-[#E2E8F0] hover:bg-white/10 hover:text-white font-medium"
+                        }`}
+                      >
+                        <Users
+                          size={17}
+                          aria-hidden="true"
+                          className={`shrink-0 transition-colors duration-200 ${
+                            activeRootPillKey === "admin-users"
+                              ? "text-[#1B3B82]"
+                              : "text-[#93C5FD]"
+                          }`}
+                        />
+                        <span className="truncate">Manajemen Pengguna</span>
+                      </button>
+                    </li>
+
+                    {isSuperAdmin && (
+                      <li>
+                        <button
+                          ref={setRootItemRef("admin-service-matrix")}
+                          type="button"
+                          tabIndex={isFocused ? -1 : 0}
+                          aria-current={
+                            activeRootPillKey === "admin-service-matrix"
+                              ? "page"
+                              : undefined
+                          }
+                          onMouseEnter={() =>
+                            router.prefetch("/admin/service-matrix")
+                          }
+                          onClick={() => {
+                            setExpandedModuleId(null);
+                            go("/admin/service-matrix");
+                          }}
+                          className={`w-full min-h-[42px] px-3.5 rounded-xl text-[13px] flex items-center gap-3 transition-colors duration-200 cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FACC15] ${
+                            activeRootPillKey === "admin-service-matrix"
+                              ? "text-[#0E2454] font-bold"
+                              : "text-[#E2E8F0] hover:bg-white/10 hover:text-white font-medium"
+                          }`}
+                        >
+                          <ToggleRight
+                            size={17}
+                            aria-hidden="true"
+                            className={`shrink-0 transition-colors duration-200 ${
+                              activeRootPillKey === "admin-service-matrix"
+                                ? "text-[#1B3B82]"
+                                : "text-[#93C5FD]"
+                            }`}
+                          />
+                          <span className="truncate">Matriks Layanan</span>
+                        </button>
+                      </li>
+                    )}
+                  </ul>
+                </div>
+              )}
             </div>
 
             {/* LAYER 2: Focused Module View (Pinned Parent + Scrollable Children Only) */}
