@@ -8,13 +8,12 @@ import {
   Eye,
   EyeOff,
   AlertCircle,
-  Info,
   Loader2,
 } from "lucide-react";
 import { AptikaBrandMark, TriColorBar } from "@/components/atomic";
-import { Modal } from "@/components/ui/Modal";
 import { TransitionLink } from "@/components/ui/PageTransition";
 import { MagangRegistrationPanel } from "@/components/auth/MagangRegistrationPanel";
+import { ForgotPasswordModal } from "@/components/auth/ForgotPasswordModal";
 import { login } from "@/services/api";
 import { useAuthStore } from "@/store/useAuthStore";
 
@@ -321,18 +320,16 @@ export default function Home() {
         </div>
       </div>
 
-      <Modal
+      <ForgotPasswordModal
         isOpen={showForgotHelp}
+        initialEmail={email}
         onClose={() => setShowForgotHelp(false)}
-        title="Bantuan Akses Akun"
-      >
-        <div className="flex items-start gap-3 text-xs text-[#334155] leading-relaxed">
-          <Info size={18} className="text-[#1B3B82] shrink-0 mt-0.5" />
-          <p>
-            Untuk reset kata sandi atau pembuatan akun pegawai baru, silakan hubungi Administrator Bidang APTIKA Diskominfo Provinsi Jawa Barat.
-          </p>
-        </div>
-      </Modal>
+        onSuccess={(resetEmail) => {
+          setEmail(resetEmail);
+          setPassword("");
+          setLoginError("");
+        }}
+      />
     </main>
   );
 }
