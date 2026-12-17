@@ -1,4 +1,4 @@
-﻿import { api } from './client';
+import { api } from './client';
 // â”€â”€â”€ AUTH & MASTER â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export const getBidangs = async () => {
   const res = await api.get("/bidangs");
@@ -44,6 +44,21 @@ export const logout = async () => {
   await api.post("/logout");
   localStorage.removeItem("token");
   localStorage.removeItem("user");
+};
+
+export const requestPasswordResetOtp = async (email: string) => {
+  const res = await api.post("/forgot-password", { email });
+  return res.data;
+};
+
+export const confirmPasswordResetOtp = async (payload: {
+  email: string;
+  otp: string;
+  password: string;
+  password_confirmation: string;
+}) => {
+  const res = await api.post("/reset-password", payload);
+  return res.data;
 };
 
 export const getProfile = async () => {

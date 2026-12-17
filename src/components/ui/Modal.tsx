@@ -22,8 +22,38 @@ export default function Modal({
 }: ModalProps) {
   const dialogRef = useDialog(isOpen, onClose);
   const titleId = React.useId();
+  const [rendered, setRendered] = React.useState(isOpen);
+  const [visible, setVisible] = React.useState(false);
 
-  if (!isOpen || typeof document === "undefined") return null;
+  React.useEffect(() => {
+    if (isOpen) {
+      let innerFrame = 0;
+      const outerFrame = window.requestAnimationFrame(() => {
+        setRendered(true);
+        innerFrame = window.requestAnimationFrame(() => {
+          setVisible(true);
+        });
+      });
+      return () => {
+        window.cancelAnimationFrame(outerFrame);
+        if (innerFrame) window.cancelAnimationFrame(innerFrame);
+      };
+    }
+
+    const outFrame = window.requestAnimationFrame(() => {
+      setVisible(false);
+    });
+    const timer = window.setTimeout(() => {
+      setRendered(false);
+    }, 240);
+
+    return () => {
+      window.cancelAnimationFrame(outFrame);
+      window.clearTimeout(timer);
+    };
+  }, [isOpen]);
+
+  if ((!rendered && !isOpen) || typeof document === "undefined") return null;
 
   const sizeClasses = {
     sm: "max-w-md",
@@ -33,10 +63,16 @@ export default function Modal({
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+    <div
+      className={`fixed inset-0 z-[100] flex items-center justify-center p-4 transition-opacity duration-200 ${
+        visible ? "pointer-events-auto" : "pointer-events-none"
+      }`}
+    >
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-slate-900/45 backdrop-blur-sm transition-opacity"
+        className={`fixed inset-0 bg-slate-900/45 backdrop-blur-sm transition-opacity duration-200 ease-out ${
+          visible ? "opacity-100" : "opacity-0"
+        }`}
         onClick={onClose}
       />
 
@@ -49,7 +85,9 @@ export default function Modal({
         tabIndex={-1}
         className={`
           relative w-full ${sizeClasses[size]} bg-white dark:bg-[#0d1d36] rounded-2xl shadow-xl border border-slate-100 dark:border-slate-800
-          overflow-hidden flex flex-col max-h-[90vh] z-10 animate-in fade-in zoom-in-95 duration-200
+          overflow-hidden flex flex-col max-h-[90vh] z-10
+          transition-[opacity,transform] duration-240 ease-[cubic-bezier(0.22,1,0.36,1)]
+          ${visible ? "opacity-100 scale-100 translate-y-0" : "opacity-0 scale-[0.96] translate-y-2"}
         `}
       >
         {/* Header */}
