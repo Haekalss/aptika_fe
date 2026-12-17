@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Users, UserCheck, Eye, Edit, Pencil, Trash2, Plus, Printer, Upload, Download, FileText, Search, RotateCcw, GraduationCap, ClipboardList, CheckCircle2, Award } from "lucide-react";
-import { getMagangList, deleteMagang, createMagang, updateMagang, uploadMagangNda, getBidangs } from "@/services/api";
+import { Users, UserCheck, Eye, Edit, Pencil, Trash2, Plus, Printer, Upload, Download, FileText, Search, RotateCcw, GraduationCap, ClipboardList, ClipboardCheck, CheckCircle2, Award } from "lucide-react";
+import { getMagangList, deleteMagang, createMagang, updateMagang, uploadMagangNda, submitMagangPenilaian, getBidangs } from "@/services/api";
 import { Modal } from "@/components/ui/Modal";
 import { useAuthStore } from "@/store/useAuthStore";
 import {
@@ -174,6 +174,73 @@ export default function MagangDashboard() {
       alert("Gagal mengupload file NDA: " + (err.response?.data?.message || err.message));
     } finally {
       setIsUploadingNda(false);
+    }
+  };
+
+  // Penilaian Mentor Modal State
+  const [isPenilaianModalOpen, setIsPenilaianModalOpen] = useState(false);
+  const [targetMagangForPenilaian, setTargetMagangForPenilaian] = useState<any>(null);
+  const [penilaianNilai, setPenilaianNilai] = useState("");
+  const [penilaianCatatan, setPenilaianCatatan] = useState("");
+  const [penilaianHasilFile, setPenilaianHasilFile] = useState<File | null>(null);
+  const [isSavingPenilaian, setIsSavingPenilaian] = useState(false);
+
+  const handleOpenPenilaianModal = (magang: any) => {
+    setTargetMagangForPenilaian(magang);
+    setPenilaianNilai(
+      magang.nilai_akhir !== null && magang.nilai_akhir !== undefined
+        ? String(magang.nilai_akhir)
+        : ""
+    );
+    setPenilaianCatatan(magang.catatan_penilaian || "");
+    setPenilaianHasilFile(null);
+    setIsPenilaianModalOpen(true);
+  };
+
+  const handleSavePenilaian = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!targetMagangForPenilaian) return;
+
+    const hasNilai = penilaianNilai.trim() !== "";
+    if (hasNilai) {
+      const parsed = Number(penilaianNilai);
+      if (isNaN(parsed) || parsed < 0 || parsed > 100) {
+        alert("Nilai akhir harus berupa angka antara 0 sampai 100.");
+        return;
+      }
+    }
+
+    if (
+      !hasNilai &&
+      !penilaianHasilFile &&
+      !targetMagangForPenilaian.penilaian_hasil_file
+    ) {
+      alert("Masukkan nilai akhir atau unggah file penilaian yang sudah diisi minimal salah satu.");
+      return;
+    }
+
+    try {
+      setIsSavingPenilaian(true);
+      const payload = new FormData();
+      if (hasNilai) payload.append("nilai_akhir", penilaianNilai.trim());
+      payload.append("catatan_penilaian", penilaianCatatan.trim());
+      if (penilaianHasilFile) {
+        payload.append("penilaian_hasil_file", penilaianHasilFile);
+      }
+
+      await submitMagangPenilaian(targetMagangForPenilaian.id, payload);
+      await fetchData();
+      setIsPenilaianModalOpen(false);
+      setPenilaianHasilFile(null);
+      alert("Penilaian anak magang berhasil disimpan dan dapat diunduh oleh peserta.");
+    } catch (err: any) {
+      console.error(err);
+      alert(
+        "Gagal menyimpan penilaian: " +
+          (err.response?.data?.message || err.message)
+      );
+    } finally {
+      setIsSavingPenilaian(false);
     }
   };
 
@@ -1241,6 +1308,25 @@ export default function MagangDashboard() {
                       </td>
                       <td className="px-3 py-3">
                         <div className="flex items-center justify-center gap-1.5">
+                          <button
+                            onClick={() => handleOpenPenilaianModal(item)}
+                            className={`w-7 h-7 flex items-center justify-center rounded-md border transition-colors cursor-pointer ${
+                              item.penilaian_hasil_file || (item.nilai_akhir !== null && item.nilai_akhir !== undefined)
+                                ? "text-emerald-700 bg-emerald-50 border-emerald-200 hover:bg-emerald-100"
+                                : item.penilaian_kampus_file
+                                ? "text-amber-700 bg-amber-50 border-amber-200 hover:bg-amber-100"
+                                : "text-slate-600 bg-slate-50 border-slate-200 hover:bg-slate-100"
+                            }`}
+                            title={
+                              item.penilaian_hasil_file || (item.nilai_akhir !== null && item.nilai_akhir !== undefined)
+                                ? `Sudah Dinilai${item.nilai_akhir != null ? ` (${item.nilai_akhir})` : ""} - Klik untuk ubah`
+                                : item.penilaian_kampus_file
+                                ? "Form Penilaian Kampus tersedia - Klik untuk beri nilai"
+                                : "Input Penilaian Magang"
+                            }
+                          >
+                            <ClipboardCheck size={14} />
+                          </button>
                           <button onClick={() => handleOpenModal("view", item)} className="w-7 h-7 flex items-center justify-center text-blue-600 bg-blue-50/60 border border-blue-100 hover:bg-blue-100 rounded-md transition-colors" title="Lihat Detail">
                             <Eye size={14} />
                           </button>
@@ -1274,6 +1360,12 @@ export default function MagangDashboard() {
               <span className="text-slate-500 font-medium">Nama</span>
               <span className="col-span-2 font-semibold text-slate-900">{selectedMagang.nama}</span>
             </div>
+            {selectedMagang.email && (
+              <div className="grid grid-cols-3 border-b border-slate-100 pb-3">
+                <span className="text-slate-500 font-medium">Email Akun</span>
+                <span className="col-span-2 font-semibold text-slate-900 break-all">{selectedMagang.email}</span>
+              </div>
+            )}
             <div className="grid grid-cols-3 border-b border-slate-100 pb-3">
               <span className="text-slate-500 font-medium">Kampus</span>
               <span className="col-span-2 font-semibold text-slate-900">{selectedMagang.nama_kampus}</span>
@@ -1311,6 +1403,36 @@ export default function MagangDashboard() {
               <span className="col-span-2 font-semibold text-blue-600 hover:underline">
                 {selectedMagang.nda_file ? <a href={selectedMagang.nda_file} target="_blank" rel="noreferrer">Lihat File NDA</a> : <span className="text-slate-400 font-normal">Belum diupload</span>}
               </span>
+            </div>
+            <div className="grid grid-cols-3 border-b border-slate-100 pb-3">
+              <span className="text-slate-500 font-medium">File DPMPT</span>
+              <span className="col-span-2 font-semibold text-blue-600 hover:underline">
+                {selectedMagang.dpmpt_file ? <a href={selectedMagang.dpmpt_file} target="_blank" rel="noreferrer">Lihat File DPMPT</a> : <span className="text-slate-400 font-normal">Belum diupload</span>}
+              </span>
+            </div>
+            <div className="grid grid-cols-3 border-b border-slate-100 pb-3">
+              <span className="text-slate-500 font-medium">Form Penilaian Kampus</span>
+              <span className="col-span-2 font-semibold text-blue-600 hover:underline">
+                {selectedMagang.penilaian_kampus_file ? <a href={selectedMagang.penilaian_kampus_file} target="_blank" rel="noreferrer">Unduh Form Kampus</a> : <span className="text-slate-400 font-normal">Belum diupload peserta</span>}
+              </span>
+            </div>
+            <div className="grid grid-cols-3 border-b border-slate-100 pb-3">
+              <span className="text-slate-500 font-medium">Hasil Penilaian Mentor</span>
+              <div className="col-span-2 space-y-1">
+                {selectedMagang.nilai_akhir !== null && selectedMagang.nilai_akhir !== undefined ? (
+                  <p className="font-bold text-emerald-700">Nilai Akhir: {selectedMagang.nilai_akhir}</p>
+                ) : null}
+                {selectedMagang.penilaian_hasil_file ? (
+                  <a href={selectedMagang.penilaian_hasil_file} target="_blank" rel="noreferrer" className="font-semibold text-blue-600 hover:underline inline-block">
+                    Lihat File Hasil Penilaian
+                  </a>
+                ) : selectedMagang.nilai_akhir === null || selectedMagang.nilai_akhir === undefined ? (
+                  <span className="text-slate-400 font-normal">Belum dinilai</span>
+                ) : null}
+                {selectedMagang.catatan_penilaian && (
+                  <p className="text-xs text-slate-600 whitespace-pre-line">{selectedMagang.catatan_penilaian}</p>
+                )}
+              </div>
             </div>
             <div className="grid grid-cols-3 pb-3">
               <span className="text-slate-500 font-medium">Keterangan</span>
@@ -1588,6 +1710,127 @@ export default function MagangDashboard() {
             >
               <Upload size={16} />
               {isUploadingNda ? "Mengupload..." : "Upload Dokumen"}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* ── MODAL PENILAIAN MENTOR ── */}
+      <Modal
+        isOpen={isPenilaianModalOpen}
+        onClose={() => setIsPenilaianModalOpen(false)}
+        title="Penilaian Anak Magang (Format Kampus)"
+        size="md"
+      >
+        <form onSubmit={handleSavePenilaian} className="space-y-4">
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              Peserta Magang
+            </label>
+            <div className="w-full border border-slate-200 bg-slate-50/80 rounded-lg px-3 py-2 text-sm font-semibold text-slate-800">
+              {targetMagangForPenilaian
+                ? `${targetMagangForPenilaian.nama} - ${targetMagangForPenilaian.nama_kampus}`
+                : "-"}
+            </div>
+          </div>
+
+          {/* Berkas Form Penilaian Kampus dari Mahasiswa */}
+          {targetMagangForPenilaian?.penilaian_kampus_file ? (
+            <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-950 flex items-center justify-between gap-3">
+              <div>
+                <span className="font-bold block mb-0.5">
+                  Form Penilaian Kampus Tersedia
+                </span>
+                <span className="text-amber-800">
+                  Unduh format asli kampus peserta, isi nilai, lalu unggah kembali di bawah.
+                </span>
+              </div>
+              <a
+                href={targetMagangForPenilaian.penilaian_kampus_file}
+                target="_blank"
+                rel="noreferrer"
+                className="px-3 py-2 bg-amber-600 text-white font-bold rounded-lg hover:bg-amber-700 transition-colors flex items-center gap-1.5 shrink-0"
+              >
+                <Download size={14} />
+                Unduh Form
+              </a>
+            </div>
+          ) : (
+            <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-600">
+              Peserta belum mengunggah form penilaian dari kampusnya. Anda tetap dapat menginput nilai atau mengunggah berkas penilaian secara langsung.
+            </div>
+          )}
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              Nilai Akhir (Skala 0 - 100)
+            </label>
+            <input
+              type="number"
+              min={0}
+              max={100}
+              step="0.01"
+              value={penilaianNilai}
+              onChange={(e) => setPenilaianNilai(e.target.value)}
+              placeholder="Contoh: 92.5"
+              className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              Catatan / Evaluasi Mentor (Opsional)
+            </label>
+            <textarea
+              rows={3}
+              value={penilaianCatatan}
+              onChange={(e) => setPenilaianCatatan(e.target.value)}
+              placeholder="Tuliskan catatan kinerja atau masukan untuk peserta magang..."
+              className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              Unggah File Penilaian yang Sudah Diisi Nilai (PDF / Word / Excel / Gambar, Maks 10MB)
+            </label>
+            {targetMagangForPenilaian?.penilaian_hasil_file && (
+              <div className="mb-2 p-2.5 bg-emerald-50 border border-emerald-200 rounded-lg text-xs text-emerald-900 flex items-center justify-between gap-2">
+                <span className="font-semibold">File hasil penilaian sudah tersimpan.</span>
+                <a
+                  href={targetMagangForPenilaian.penilaian_hasil_file}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-bold text-emerald-700 hover:underline flex items-center gap-1"
+                >
+                  <FileText size={13} />
+                  Lihat File
+                </a>
+              </div>
+            )}
+            <input
+              type="file"
+              accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png"
+              onChange={(e) => setPenilaianHasilFile(e.target.files?.[0] || null)}
+              className="w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 transition-all cursor-pointer border border-slate-200 rounded-xl p-1"
+            />
+          </div>
+
+          <div className="flex justify-end gap-3 pt-4 border-t border-slate-100">
+            <button
+              type="button"
+              onClick={() => setIsPenilaianModalOpen(false)}
+              className="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold rounded-xl transition-all cursor-pointer"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              disabled={isSavingPenilaian}
+              className="flex items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-sm font-bold rounded-xl transition-all shadow-sm cursor-pointer"
+            >
+              <ClipboardCheck size={16} />
+              {isSavingPenilaian ? "Menyimpan..." : "Simpan Penilaian"}
             </button>
           </div>
         </form>

@@ -9,10 +9,16 @@ import {
   CalendarDays,
   CheckCircle2,
   ChevronRight,
+  ClipboardCheck,
   Clock,
+  Download,
   ExternalLink,
+  Eye,
+  EyeOff,
+  FileBadge2,
   FileCheck2,
   FileText,
+  KeyRound,
   LayoutDashboard,
   Lock,
   LogOut,
@@ -33,7 +39,10 @@ import { LogoutConfirmModal } from "@/components/auth/LogoutConfirmModal";
 import { useSessionIdentity } from "@/hooks/useSessionIdentity";
 import {
   getMyMagangPortalProfile,
+  updatePassword,
+  uploadMyPortalDpmpt,
   uploadMyPortalNda,
+  uploadMyPortalPenilaianKampus,
 } from "@/services/api";
 import { useAuthStore } from "@/store/useAuthStore";
 import {
@@ -58,6 +67,13 @@ interface PortalMagangProfile {
   sertifikat: string;
   cv_magang?: string | null;
   nda_file?: string | null;
+  dpmpt_file?: string | null;
+  penilaian_kampus_file?: string | null;
+  penilaian_hasil_file?: string | null;
+  nilai_akhir?: number | null;
+  catatan_penilaian?: string | null;
+  dinilai_oleh?: string | null;
+  dinilai_at?: string | null;
   keterangan?: string | null;
   created_at?: string | null;
   bidang?: {
@@ -201,6 +217,25 @@ export default function PortalMagangPage() {
   } | null>(null);
   const [ndaFile, setNdaFile] = useState<File | null>(null);
   const [uploadingNda, setUploadingNda] = useState(false);
+
+  const [dpmptFile, setDpmptFile] = useState<File | null>(null);
+  const [uploadingDpmpt, setUploadingDpmpt] = useState(false);
+
+  const [penilaianKampusFile, setPenilaianKampusFile] = useState<File | null>(
+    null
+  );
+  const [uploadingPenilaian, setUploadingPenilaian] = useState(false);
+
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showCurrentPass, setShowCurrentPass] = useState(false);
+  const [showNewPass, setShowNewPass] = useState(false);
+  const [updatingPass, setUpdatingPass] = useState(false);
+  const [passNotice, setPassNotice] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
 
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -371,6 +406,161 @@ export default function PortalMagangPage() {
       setDocNotice({ type: "error", text: msg });
     } finally {
       setUploadingNda(false);
+    }
+  };
+
+  const handleUploadDpmpt = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!dpmptFile) {
+      setDocNotice({
+        type: "error",
+        text: "Pilih file dokumen DPMPT (PDF, JPG, atau PNG) terlebih dahulu.",
+      });
+      return;
+    }
+    if (dpmptFile.size > 10 * 1024 * 1024) {
+      setDocNotice({
+        type: "error",
+        text: "Ukuran file DPMPT tidak boleh melebihi 10MB.",
+      });
+      return;
+    }
+
+    setUploadingDpmpt(true);
+    setDocNotice(null);
+    try {
+      const res = await uploadMyPortalDpmpt(dpmptFile);
+      if (res?.data) {
+        setProfile(res.data);
+      }
+      setDpmptFile(null);
+      setDocNotice({
+        type: "success",
+        text: "Dokumen DPMPT berhasil diunggah.",
+      });
+    } catch (err: unknown) {
+      const apiErr = err as {
+        response?: {
+          data?: { message?: string; errors?: Record<string, string[]> };
+        };
+      };
+      const firstErr = apiErr?.response?.data?.errors
+        ? Object.values(apiErr.response.data.errors).flat()[0]
+        : undefined;
+      setDocNotice({
+        type: "error",
+        text:
+          firstErr ||
+          apiErr?.response?.data?.message ||
+          "Gagal mengunggah file DPMPT. Pastikan format PDF, JPG, atau PNG.",
+      });
+    } finally {
+      setUploadingDpmpt(false);
+    }
+  };
+
+  const handleUploadPenilaianKampus = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!penilaianKampusFile) {
+      setDocNotice({
+        type: "error",
+        text: "Pilih file form penilaian dari kampus terlebih dahulu.",
+      });
+      return;
+    }
+    if (penilaianKampusFile.size > 10 * 1024 * 1024) {
+      setDocNotice({
+        type: "error",
+        text: "Ukuran file penilaian kampus tidak boleh melebihi 10MB.",
+      });
+      return;
+    }
+
+    setUploadingPenilaian(true);
+    setDocNotice(null);
+    try {
+      const res = await uploadMyPortalPenilaianKampus(penilaianKampusFile);
+      if (res?.data) {
+        setProfile(res.data);
+      }
+      setPenilaianKampusFile(null);
+      setDocNotice({
+        type: "success",
+        text: "File form penilaian kampus berhasil diunggah. Menunggu penilaian dari mentor.",
+      });
+    } catch (err: unknown) {
+      const apiErr = err as {
+        response?: {
+          data?: { message?: string; errors?: Record<string, string[]> };
+        };
+      };
+      const firstErr = apiErr?.response?.data?.errors
+        ? Object.values(apiErr.response.data.errors).flat()[0]
+        : undefined;
+      setDocNotice({
+        type: "error",
+        text:
+          firstErr ||
+          apiErr?.response?.data?.message ||
+          "Gagal mengunggah file penilaian kampus. Pastikan format PDF, Word, Excel, atau gambar.",
+      });
+    } finally {
+      setUploadingPenilaian(false);
+    }
+  };
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPassNotice(null);
+
+    if (newPassword.length < 8) {
+      setPassNotice({
+        type: "error",
+        text: "Kata sandi baru minimal 8 karakter.",
+      });
+      return;
+    }
+
+    if (newPassword !== confirmPassword) {
+      setPassNotice({
+        type: "error",
+        text: "Konfirmasi kata sandi baru tidak cocok.",
+      });
+      return;
+    }
+
+    setUpdatingPass(true);
+    try {
+      await updatePassword({
+        current_password: currentPassword,
+        password: newPassword,
+        password_confirmation: confirmPassword,
+      });
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      setPassNotice({
+        type: "success",
+        text: "Kata sandi berhasil diperbarui. Gunakan kata sandi baru pada login berikutnya.",
+      });
+    } catch (err: unknown) {
+      const apiErr = err as {
+        response?: {
+          data?: { message?: string; errors?: Record<string, string[]> };
+        };
+      };
+      const firstErr = apiErr?.response?.data?.errors
+        ? Object.values(apiErr.response.data.errors).flat()[0]
+        : undefined;
+      setPassNotice({
+        type: "error",
+        text:
+          firstErr ||
+          apiErr?.response?.data?.message ||
+          "Gagal memperbarui kata sandi. Periksa kembali kata sandi saat ini.",
+      });
+    } finally {
+      setUpdatingPass(false);
     }
   };
 
@@ -620,7 +810,7 @@ export default function PortalMagangPage() {
                     </div>
                   )}
 
-                  {/* VIEW 1: DASHBOARD (Fokus 2 Dokumen Utama — Zero Redundancy) */}
+                  {/* VIEW 1: DASHBOARD (Fokus 4 Dokumen Utama: NDA, DPMPT, Penilaian Kampus, Sertifikat) */}
                   {activeTab === "dashboard" && (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-5 items-stretch">
                       {/* Card 1: Dokumen NDA */}
@@ -721,7 +911,263 @@ export default function PortalMagangPage() {
                         </div>
                       </SurfaceCard>
 
-                      {/* Card 2: Sertifikat Surat Selesai Magang */}
+                      {/* Card 2: Dokumen DPMPT */}
+                      <SurfaceCard className="border-[#DCE4F0] shadow-[0_6px_22px_rgba(14,36,84,0.06)] overflow-hidden flex flex-col">
+                        <div className="px-3.5 sm:px-5 py-3 sm:py-4 border-b border-[#E2E8F0] bg-[#F8FAFC] flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                            <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#E0F2FE] text-[#0369A1] flex items-center justify-center shrink-0">
+                              <FileBadge2 size={16} aria-hidden="true" />
+                            </span>
+                            <div className="min-w-0">
+                              <h2 className="text-[13px] sm:text-sm font-extrabold text-[#0E2454] truncate">
+                                Dokumen DPMPT
+                              </h2>
+                              <p className="text-[10.5px] sm:text-[11px] text-[#526077] truncate">
+                                Surat Izin / Rekomendasi Magang DPMPT
+                              </p>
+                            </div>
+                          </div>
+                          <span
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full text-[10.5px] sm:text-[11px] font-bold border shrink-0 ${
+                              profile.dpmpt_file
+                                ? "bg-[#E7F6EE] text-[#006B37] border-[#BBF7D0]"
+                                : "bg-[#FEF3C7] text-[#92400E] border-[#FDE68A]"
+                            }`}
+                          >
+                            {profile.dpmpt_file ? (
+                              <CheckCircle2 size={11} aria-hidden="true" />
+                            ) : (
+                              <Clock size={11} aria-hidden="true" />
+                            )}
+                            <span>
+                              {profile.dpmpt_file ? "Lengkap" : "Belum Unggah"}
+                            </span>
+                          </span>
+                        </div>
+
+                        <div className="p-3.5 sm:p-5 flex-1 flex flex-col justify-between gap-3.5 sm:gap-4">
+                          <div className="space-y-2 sm:space-y-2.5">
+                            {profile.dpmpt_file ? (
+                              <a
+                                href={profile.dpmpt_file}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="w-full h-9 sm:h-10 px-3.5 rounded-xl bg-[#E7F6EE] hover:bg-[#D1FAE5] border border-[#BBF7D0] text-[#006B37] text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors"
+                              >
+                                <FileCheck2 size={14} aria-hidden="true" />
+                                <span>Lihat Berkas DPMPT Tersimpan</span>
+                                <ExternalLink size={12} aria-hidden="true" />
+                              </a>
+                            ) : (
+                              <p className="text-[11px] sm:text-xs text-[#526077] bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-3 py-2.5 leading-relaxed">
+                                Unggah surat rekomendasi atau izin magang dari
+                                DPMPT sebagai kelengkapan administrasi peserta.
+                              </p>
+                            )}
+                          </div>
+
+                          <form
+                            onSubmit={handleUploadDpmpt}
+                            className="pt-3 sm:pt-4 border-t border-[#E2E8F0] space-y-2"
+                          >
+                            <label
+                              htmlFor="portal-dpmpt-upload"
+                              className="block text-[11px] sm:text-xs font-bold text-[#0E2454]"
+                            >
+                              {profile.dpmpt_file
+                                ? "Ganti Berkas DPMPT (PDF/JPG/PNG, Maks 10MB)"
+                                : "Unggah Berkas DPMPT (PDF/JPG/PNG, Maks 10MB)"}
+                            </label>
+                            <div className="flex flex-col sm:flex-row gap-2">
+                              <input
+                                id="portal-dpmpt-upload"
+                                type="file"
+                                accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                                onChange={(e) =>
+                                  setDpmptFile(e.target.files?.[0] || null)
+                                }
+                                className="flex-1 min-w-0 h-9 sm:h-10 text-[11px] sm:text-xs text-[#475569] file:mr-2 file:h-full file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-[#EEF3FA] file:text-[#0E2454] hover:file:bg-[#DCE4F0] cursor-pointer border border-[#DCE4F0] rounded-xl p-1 bg-[#F8FAFC]"
+                              />
+                              <button
+                                type="submit"
+                                disabled={uploadingDpmpt || !dpmptFile}
+                                className="w-full sm:w-auto h-9 sm:h-10 px-4 rounded-xl bg-[#0E2454] hover:bg-[#1B3B82] text-white disabled:opacity-50 disabled:cursor-not-allowed text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                              >
+                                <Upload size={13} aria-hidden="true" />
+                                <span>
+                                  {uploadingDpmpt ? "Mengunggah..." : "Unggah"}
+                                </span>
+                              </button>
+                            </div>
+                          </form>
+                        </div>
+                      </SurfaceCard>
+
+                      {/* Card 3: Penilaian Magang Kampus */}
+                      <SurfaceCard className="border-[#DCE4F0] shadow-[0_6px_22px_rgba(14,36,84,0.06)] overflow-hidden flex flex-col">
+                        <div className="px-3.5 sm:px-5 py-3 sm:py-4 border-b border-[#E2E8F0] bg-[#F8FAFC] flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                            <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#FEF3C7] text-[#92400E] flex items-center justify-center shrink-0">
+                              <ClipboardCheck size={16} aria-hidden="true" />
+                            </span>
+                            <div className="min-w-0">
+                              <h2 className="text-[13px] sm:text-sm font-extrabold text-[#0E2454] truncate">
+                                Penilaian Magang Kampus
+                              </h2>
+                              <p className="text-[10.5px] sm:text-[11px] text-[#526077] truncate">
+                                Unggah Form Kampus & Unduh Hasil Nilai Mentor
+                              </p>
+                            </div>
+                          </div>
+                          {(() => {
+                            const isGraded =
+                              Boolean(profile.penilaian_hasil_file) ||
+                              profile.nilai_akhir !== null &&
+                                profile.nilai_akhir !== undefined;
+                            const isWaiting =
+                              !isGraded && Boolean(profile.penilaian_kampus_file);
+                            return (
+                              <span
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full text-[10.5px] sm:text-[11px] font-bold border shrink-0 ${
+                                  isGraded
+                                    ? "bg-[#E7F6EE] text-[#006B37] border-[#BBF7D0]"
+                                    : isWaiting
+                                    ? "bg-[#E0F2FE] text-[#0369A1] border-[#BAE6FD]"
+                                    : "bg-[#FEF3C7] text-[#92400E] border-[#FDE68A]"
+                                }`}
+                              >
+                                {isGraded ? (
+                                  <CheckCircle2 size={11} aria-hidden="true" />
+                                ) : (
+                                  <Clock size={11} aria-hidden="true" />
+                                )}
+                                <span>
+                                  {isGraded
+                                    ? "Sudah Dinilai"
+                                    : isWaiting
+                                    ? "Menunggu Mentor"
+                                    : "Belum Unggah"}
+                                </span>
+                              </span>
+                            );
+                          })()}
+                        </div>
+
+                        <div className="p-3.5 sm:p-5 flex-1 flex flex-col justify-between gap-3.5 sm:gap-4">
+                          <div className="space-y-2.5">
+                            {(profile.nilai_akhir !== null &&
+                              profile.nilai_akhir !== undefined) ||
+                            profile.penilaian_hasil_file ? (
+                              <div className="rounded-xl bg-[#E7F6EE] border border-[#BBF7D0] p-3 space-y-2">
+                                <div className="flex items-center justify-between gap-2 text-xs">
+                                  <span className="font-bold text-[#006B37]">
+                                    Hasil Penilaian Mentor
+                                  </span>
+                                  {profile.nilai_akhir !== null &&
+                                    profile.nilai_akhir !== undefined && (
+                                      <span className="px-2.5 py-0.5 rounded-lg bg-[#006B37] text-white font-extrabold tabular-nums text-xs">
+                                        Nilai: {profile.nilai_akhir}
+                                      </span>
+                                    )}
+                                </div>
+                                {profile.catatan_penilaian && (
+                                  <p className="text-[11px] text-[#065F46] leading-relaxed">
+                                    {profile.catatan_penilaian}
+                                  </p>
+                                )}
+                                {profile.dinilai_oleh && (
+                                  <p className="text-[10.5px] text-[#047857] font-medium">
+                                    Dinilai oleh {profile.dinilai_oleh}
+                                    {profile.dinilai_at
+                                      ? ` (${formatDateId(profile.dinilai_at)})`
+                                      : ""}
+                                  </p>
+                                )}
+                                {profile.penilaian_hasil_file && (
+                                  <a
+                                    href={profile.penilaian_hasil_file}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="w-full h-9 sm:h-10 px-3.5 rounded-xl bg-[#006B37] hover:bg-[#00552B] text-white text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors"
+                                  >
+                                    <Download size={14} aria-hidden="true" />
+                                    <span>Unduh File Penilaian dari Mentor</span>
+                                    <ExternalLink size={12} aria-hidden="true" />
+                                  </a>
+                                )}
+                              </div>
+                            ) : profile.penilaian_kampus_file ? (
+                              <div className="rounded-xl bg-[#F0F9FF] border border-[#BAE6FD] px-3 py-2.5 text-[11px] sm:text-xs text-[#0369A1] font-medium leading-relaxed">
+                                Form penilaian kampus Anda sudah diterima.
+                                Menunggu mentor mengisi nilai dan mengunggah
+                                kembali berkas hasil penilaian.
+                              </div>
+                            ) : (
+                              <p className="text-[11px] sm:text-xs text-[#526077] bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-3 py-2.5 leading-relaxed">
+                                Unggah berkas form penilaian dari kampus Anda
+                                (PDF, Word, Excel, atau gambar) agar mentor
+                                dapat mengisi dan mengembalikan hasil nilainya.
+                              </p>
+                            )}
+
+                            {profile.penilaian_kampus_file && (
+                              <a
+                                href={profile.penilaian_kampus_file}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="w-full h-9 px-3.5 rounded-xl bg-[#EEF3FA] hover:bg-[#DCE4F0] text-[#0E2454] text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors"
+                              >
+                                <FileText size={14} aria-hidden="true" />
+                                <span>Lihat Form Kampus Terunggah</span>
+                                <ExternalLink size={12} aria-hidden="true" />
+                              </a>
+                            )}
+                          </div>
+
+                          <form
+                            onSubmit={handleUploadPenilaianKampus}
+                            className="pt-3 sm:pt-4 border-t border-[#E2E8F0] space-y-2"
+                          >
+                            <label
+                              htmlFor="portal-penilaian-upload"
+                              className="block text-[11px] sm:text-xs font-bold text-[#0E2454]"
+                            >
+                              {profile.penilaian_kampus_file
+                                ? "Ganti Form Penilaian Kampus (Maks 10MB)"
+                                : "Unggah Form Penilaian Kampus (Maks 10MB)"}
+                            </label>
+                            <div className="flex flex-col sm:flex-row gap-2">
+                              <input
+                                id="portal-penilaian-upload"
+                                type="file"
+                                accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png"
+                                onChange={(e) =>
+                                  setPenilaianKampusFile(
+                                    e.target.files?.[0] || null
+                                  )
+                                }
+                                className="flex-1 min-w-0 h-9 sm:h-10 text-[11px] sm:text-xs text-[#475569] file:mr-2 file:h-full file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-[#EEF3FA] file:text-[#0E2454] hover:file:bg-[#DCE4F0] cursor-pointer border border-[#DCE4F0] rounded-xl p-1 bg-[#F8FAFC]"
+                              />
+                              <button
+                                type="submit"
+                                disabled={
+                                  uploadingPenilaian || !penilaianKampusFile
+                                }
+                                className="w-full sm:w-auto h-9 sm:h-10 px-4 rounded-xl bg-[#0E2454] hover:bg-[#1B3B82] text-white disabled:opacity-50 disabled:cursor-not-allowed text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                              >
+                                <Upload size={13} aria-hidden="true" />
+                                <span>
+                                  {uploadingPenilaian
+                                    ? "Mengunggah..."
+                                    : "Unggah"}
+                                </span>
+                              </button>
+                            </div>
+                          </form>
+                        </div>
+                      </SurfaceCard>
+
+                      {/* Card 4: Sertifikat Surat Selesai Magang */}
                       <SurfaceCard className="border-[#DCE4F0] shadow-[0_6px_22px_rgba(14,36,84,0.06)] overflow-hidden flex flex-col">
                         <div className="px-3.5 sm:px-5 py-3 sm:py-4 border-b border-[#E2E8F0] bg-[#F8FAFC] flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2.5 min-w-0 flex-1">
@@ -803,9 +1249,10 @@ export default function PortalMagangPage() {
                     </div>
                   )}
 
-                  {/* VIEW 2: DATA PENDAFTARAN (Profil Lengkap & CV) */}
+                  {/* VIEW 2: DATA PENDAFTARAN (Profil Lengkap, CV, & Ubah Kata Sandi) */}
                   {activeTab === "profil" && (
-                    <SurfaceCard className="border-[#DCE4F0] shadow-[0_6px_22px_rgba(14,36,84,0.06)] overflow-hidden max-w-3xl">
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start">
+                      <SurfaceCard className="lg:col-span-7 border-[#DCE4F0] shadow-[0_6px_22px_rgba(14,36,84,0.06)] overflow-hidden">
                       <div className="px-3.5 sm:px-5 py-3 sm:py-4 border-b border-[#E2E8F0] bg-[#F8FAFC] flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2.5 min-w-0 flex-1">
                           <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#EEF3FA] text-[#0E2454] flex items-center justify-center shrink-0">
@@ -918,6 +1365,158 @@ export default function PortalMagangPage() {
                         )}
                       </div>
                     </SurfaceCard>
+
+                      {/* Card Keamanan Akun: Ubah Kata Sandi */}
+                      <SurfaceCard className="lg:col-span-5 border-[#DCE4F0] shadow-[0_6px_22px_rgba(14,36,84,0.06)] overflow-hidden">
+                        <div className="px-3.5 sm:px-5 py-3 sm:py-4 border-b border-[#E2E8F0] bg-[#F8FAFC] flex items-center gap-2.5">
+                          <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#EEF3FA] text-[#0E2454] flex items-center justify-center shrink-0">
+                            <KeyRound size={16} aria-hidden="true" />
+                          </span>
+                          <div className="min-w-0">
+                            <h2 className="text-[13px] sm:text-sm font-extrabold text-[#0E2454] truncate">
+                              Ubah Kata Sandi
+                            </h2>
+                            <p className="text-[10.5px] sm:text-[11px] text-[#526077] truncate">
+                              Perbarui kata sandi sementara dari email Anda
+                            </p>
+                          </div>
+                        </div>
+
+                        <form
+                          onSubmit={handleChangePassword}
+                          className="p-3.5 sm:p-5 space-y-3 text-xs"
+                        >
+                          {passNotice && (
+                            <div
+                              role={
+                                passNotice.type === "error" ? "alert" : "status"
+                              }
+                              className={`rounded-xl px-3 py-2 text-[11px] font-semibold border ${
+                                passNotice.type === "error"
+                                  ? "bg-[#FEF2F2] border-[#FECACA] text-[#B91C1C]"
+                                  : "bg-[#E7F6EE] border-[#BBF7D0] text-[#006B37]"
+                              }`}
+                            >
+                              {passNotice.text}
+                            </div>
+                          )}
+
+                          <div>
+                            <label
+                              htmlFor="portal-current-pass"
+                              className="block text-[11px] font-bold text-[#1E293B] mb-1"
+                            >
+                              Kata Sandi Saat Ini
+                            </label>
+                            <div className="relative">
+                              <input
+                                id="portal-current-pass"
+                                type={showCurrentPass ? "text" : "password"}
+                                required
+                                autoComplete="current-password"
+                                value={currentPassword}
+                                onChange={(e) =>
+                                  setCurrentPassword(e.target.value)
+                                }
+                                placeholder="Kata sandi dari email"
+                                className="w-full h-9 sm:h-10 border border-[#CBD5E1] rounded-xl pl-3 pr-9 text-xs sm:text-sm text-[#0F172A] bg-[#F8FAFC] focus:bg-white focus:border-[#1B3B82] focus:outline-none"
+                              />
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setShowCurrentPass((prev) => !prev)
+                                }
+                                aria-label={
+                                  showCurrentPass
+                                    ? "Sembunyikan kata sandi saat ini"
+                                    : "Tampilkan kata sandi saat ini"
+                                }
+                                className="absolute right-1 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg text-[#64748B] hover:text-[#0F172A] flex items-center justify-center cursor-pointer"
+                              >
+                                {showCurrentPass ? (
+                                  <EyeOff size={14} />
+                                ) : (
+                                  <Eye size={14} />
+                                )}
+                              </button>
+                            </div>
+                          </div>
+
+                          <div>
+                            <label
+                              htmlFor="portal-new-pass"
+                              className="block text-[11px] font-bold text-[#1E293B] mb-1"
+                            >
+                              Kata Sandi Baru (Min 8 Karakter)
+                            </label>
+                            <div className="relative">
+                              <input
+                                id="portal-new-pass"
+                                type={showNewPass ? "text" : "password"}
+                                required
+                                minLength={8}
+                                autoComplete="new-password"
+                                value={newPassword}
+                                onChange={(e) => setNewPassword(e.target.value)}
+                                placeholder="Masukkan kata sandi baru"
+                                className="w-full h-9 sm:h-10 border border-[#CBD5E1] rounded-xl pl-3 pr-9 text-xs sm:text-sm text-[#0F172A] bg-[#F8FAFC] focus:bg-white focus:border-[#1B3B82] focus:outline-none"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => setShowNewPass((prev) => !prev)}
+                                aria-label={
+                                  showNewPass
+                                    ? "Sembunyikan kata sandi baru"
+                                    : "Tampilkan kata sandi baru"
+                                }
+                                className="absolute right-1 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg text-[#64748B] hover:text-[#0F172A] flex items-center justify-center cursor-pointer"
+                              >
+                                {showNewPass ? (
+                                  <EyeOff size={14} />
+                                ) : (
+                                  <Eye size={14} />
+                                )}
+                              </button>
+                            </div>
+                          </div>
+
+                          <div>
+                            <label
+                              htmlFor="portal-confirm-pass"
+                              className="block text-[11px] font-bold text-[#1E293B] mb-1"
+                            >
+                              Konfirmasi Kata Sandi Baru
+                            </label>
+                            <input
+                              id="portal-confirm-pass"
+                              type={showNewPass ? "text" : "password"}
+                              required
+                              minLength={8}
+                              autoComplete="new-password"
+                              value={confirmPassword}
+                              onChange={(e) =>
+                                setConfirmPassword(e.target.value)
+                              }
+                              placeholder="Ulangi kata sandi baru"
+                              className="w-full h-9 sm:h-10 border border-[#CBD5E1] rounded-xl px-3 text-xs sm:text-sm text-[#0F172A] bg-[#F8FAFC] focus:bg-white focus:border-[#1B3B82] focus:outline-none"
+                            />
+                          </div>
+
+                          <button
+                            type="submit"
+                            disabled={updatingPass}
+                            className="w-full h-9 sm:h-10 px-4 rounded-xl bg-[#0E2454] hover:bg-[#1B3B82] disabled:opacity-50 text-white text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                          >
+                            <KeyRound size={14} aria-hidden="true" />
+                            <span>
+                              {updatingPass
+                                ? "Menyimpan..."
+                                : "Simpan Kata Sandi Baru"}
+                            </span>
+                          </button>
+                        </form>
+                      </SurfaceCard>
+                    </div>
                   )}
                 </>
               )}

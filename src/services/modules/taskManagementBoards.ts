@@ -237,6 +237,15 @@ export const uploadMagangNda = async (id: number, file: File) => {
   return res.data;
 };
 
+export const uploadMagangDpmpt = async (id: number, file: File) => {
+  const formData = new FormData();
+  formData.append("dpmpt_file", file);
+  const res = await api.post(`/magang/${id}/upload-dpmpt`, formData, {
+    headers: { "Content-Type": "multipart/form-data" },
+  });
+  return res.data;
+};
+
 export const getMyMagangPortalProfile = async () => {
   const res = await api.get("/portal-magang/me");
   return res.data;
@@ -246,6 +255,31 @@ export const uploadMyPortalNda = async (file: File) => {
   const formData = new FormData();
   formData.append("nda_file", file);
   const res = await api.post("/portal-magang/upload-nda", formData, {
+    headers: { "Content-Type": "multipart/form-data" },
+  });
+  return res.data;
+};
+
+export const uploadMyPortalDpmpt = async (file: File) => {
+  const formData = new FormData();
+  formData.append("dpmpt_file", file);
+  const res = await api.post("/portal-magang/upload-dpmpt", formData, {
+    headers: { "Content-Type": "multipart/form-data" },
+  });
+  return res.data;
+};
+
+export const uploadMyPortalPenilaianKampus = async (file: File) => {
+  const formData = new FormData();
+  formData.append("penilaian_kampus_file", file);
+  const res = await api.post("/portal-magang/upload-penilaian-kampus", formData, {
+    headers: { "Content-Type": "multipart/form-data" },
+  });
+  return res.data;
+};
+
+export const submitMagangPenilaian = async (id: number, formData: FormData) => {
+  const res = await api.post(`/magang/${id}/penilaian`, formData, {
     headers: { "Content-Type": "multipart/form-data" },
   });
   return res.data;
