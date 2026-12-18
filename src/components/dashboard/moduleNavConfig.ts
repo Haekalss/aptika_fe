@@ -234,7 +234,7 @@ export const WHATSAPP_BOT_NAV: FocusedModuleConfig = {
     {
       label: "Koneksi WhatsApp",
       title: "Koneksi WhatsApp",
-      desc: "Tautkan perangkat dan pantau status koneksi Baileys WhatsApp.",
+      desc: "Tautkan perangkat dan pantau status koneksi WhatsApp.",
       path: "/wa-bot?tab=koneksi",
       matchPrefix: "/wa-bot",
       queryTab: "koneksi",

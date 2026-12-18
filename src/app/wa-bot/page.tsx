@@ -1,9 +1,11 @@
 "use client";
 
 import { notifyAlert } from "@/components/ui/Toast";
-import React, { Suspense, useState, useEffect, useRef, useMemo } from "react";
+import React, { Suspense, useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ModuleWorkspaceShell } from "@/components/layout/ModuleWorkspaceShell";
+import { AdminHeroSurface } from "@/components/admin/atoms/AdminHeroSurface";
+import ServiceRouteGuard from "@/components/auth/ServiceRouteGuard";
 import {
   BarChart3,
   Calendar,
@@ -21,7 +23,6 @@ import {
   Bot,
   Sparkles,
   Power,
-  LayoutDashboard,
   Tag,
   FileText,
   Radio,
@@ -38,6 +39,7 @@ import {
   Clock,
   MapPin,
   RefreshCw,
+  AlertTriangle,
 } from "lucide-react";
 
 interface LogItem {
@@ -125,6 +127,46 @@ function getTodayIndoDate() {
   });
 }
 
+// Alamat API bot, contoh: https://bot.domain.go.id/api/wa
+// Sengaja tanpa nilai bawaan localhost: di produksi, localhost menunjuk ke komputer pengunjung.
+const BOT_API = (process.env.NEXT_PUBLIC_WA_BOT_URL || "").replace(/\/+$/, "");
+const BOT_CONFIGURED = BOT_API.length > 0;
+const BOT_NOT_CONFIGURED_MSG =
+  "Server WA Bot belum dikonfigurasi. Isi NEXT_PUBLIC_WA_BOT_URL di file .env frontend.";
+
+type BotResponse = { success?: boolean; error?: string };
+
+/** Panggil API wa-bot dan lempar Error berisi pesan dari server bila gagal. */
+async function botFetch<T extends object = BotResponse>(
+  path: string,
+  init: RequestInit = {}
+): Promise<T & BotResponse> {
+  if (!BOT_CONFIGURED) throw new Error(BOT_NOT_CONFIGURED_MSG);
+
+  let res: Response;
+  try {
+    res = await fetch(`${BOT_API}${path}`, {
+      ...init,
+      headers: {
+        ...(init.body ? { "Content-Type": "application/json" } : {}),
+        ...init.headers,
+      },
+    });
+  } catch {
+    throw new Error("Server WA Bot tidak dapat dihubungi. Pastikan service wa-bot menyala.");
+  }
+
+  const data = (await res.json().catch(() => ({}))) as T & BotResponse;
+  if (!res.ok || data.success === false) {
+    throw new Error(data.error || `Server WA Bot merespons dengan status ${res.status}.`);
+  }
+  return data;
+}
+
+function errorMessage(err: unknown, fallback: string) {
+  return err instanceof Error && err.message ? err.message : fallback;
+}
+
 const VALID_WA_TABS: MenuKey[] = [
   "ringkasan",
   "koneksi",
@@ -190,13 +232,11 @@ function WaBotDashboardContent() {
   const [chatHistory, setChatHistory] = useState<{ sender: "user" | "bot"; text: string }[]>([
     {
       sender: "bot",
-      text: "Halo Admin! Pilih kategori chat di atas, ketik 'agenda hari ini', atau uji perintah /tambahagenda di sini.",
+      text: "Halo Admin! Pilih kategori chat di atas, ketik 'agenda hari ini', atau uji perintah /aptikabot di sini.",
     },
   ]);
   const [loadingChat, setLoadingChat] = useState(false);
   const chatContainerRef = useRef<HTMLDivElement>(null);
-
-  const BOT_API = process.env.NEXT_PUBLIC_WA_BOT_URL || "http://localhost:3005/api/wa";
 
   const chatCategories = useMemo(() => {
     const bulanIni = getCurrentMonthIndo();
@@ -229,9 +269,9 @@ function WaBotDashboardContent() {
         prompts: [
           { label: "Cek Agenda Hari Ini", query: "agenda hari ini" },
           {
-            label: "Tes /tambahagenda",
+            label: "Tes /aptikabot",
             query:
-              "/tambahagenda 10.00 - 11.30 WIB | Desk Kuesioner Aplikasi Layanan PD | RR Bidang Aptika | Tim Layanan dan Tim Pengelolaan",
+              "/aptikabot 10.00 - 11.30 WIB | Desk Kuesioner Aplikasi Layanan PD | RR Bidang Aptika | Tim Layanan dan Tim Pengelolaan",
           },
         ],
       },
@@ -260,62 +300,73 @@ function WaBotDashboardContent() {
     return `Agenda Bidang Aptika \n${dateText}\n\n${body}\n\n${sortedAgendas.length + 1}.\t\n\n#Aptika, Maju Kolaborasi Hebat 💪`;
   }, [sortedAgendas, customDateLabel]);
 
-  const fetchGroups = async () => {
+  const fetchGroups = useCallback(async (notifyOnError = false) => {
     setLoadingGroups(true);
     try {
-      const resGroups = await fetch(`${BOT_API}/groups`);
-      const dataGroups = await resGroups.json();
-      if (dataGroups.success && Array.isArray(dataGroups.groups)) {
-        setGroups(dataGroups.groups);
-        setSelectedGroupJid((prev) => {
-          if (!prev && dataGroups.groups.length > 0) return dataGroups.groups[0].id;
-          return prev;
-        });
-      }
-    } catch {
-      // Abaikan jika gagal sementara
+      const data = await botFetch<{ groups?: GroupItem[] }>("/groups");
+      const list = Array.isArray(data.groups) ? data.groups : [];
+      setGroups(list);
+      setSelectedGroupJid((prev) => prev || list[0]?.id || "");
+    } catch (err) {
+      if (notifyOnError) notifyAlert(errorMessage(err, "Gagal memuat daftar grup WhatsApp."));
     } finally {
       setLoadingGroups(false);
     }
-  };
+  }, []);
 
-  const fetchAllData = async () => {
+  const fetchAllData = useCallback(async () => {
     try {
-      const resStatus = await fetch(`${BOT_API}/status`);
-      const dataStatus = await resStatus.json();
-      setStatus(dataStatus.status);
-      setQrCode(dataStatus.qr);
-      setBotUser(dataStatus.user);
+      const dataStatus = await botFetch<{
+        status?: string;
+        qr?: string | null;
+        user?: { id?: string; name?: string } | null;
+        logs?: LogItem[];
+        aiEnabled?: boolean;
+        aiTone?: string;
+      }>("/status");
+      const nextStatus = dataStatus.status || "disconnected";
+      setStatus(nextStatus);
+      setQrCode(dataStatus.qr ?? null);
+      setBotUser(dataStatus.user ?? null);
       setLogs(dataStatus.logs || []);
       if (typeof dataStatus.aiEnabled === "boolean") setAiEnabled(dataStatus.aiEnabled);
       if (dataStatus.aiTone === "ramah" || dataStatus.aiTone === "formal") setAiTone(dataStatus.aiTone);
 
+      // Ambil daftar grup sekali saja saat bot baru terhubung (aman dari rate-limit WA)
+      if (nextStatus === "connected" && !groupsFetchedRef.current) {
+        groupsFetchedRef.current = true;
+        void fetchGroups();
+      } else if (nextStatus !== "connected") {
+        groupsFetchedRef.current = false;
+      }
+
       const [resAuto, resAgendas] = await Promise.all([
-        fetch(`${BOT_API}/automations`).then((r) => r.json()).catch(() => null),
-        fetch(`${BOT_API}/agendas`).then((r) => r.json()).catch(() => null),
+        botFetch<{ automations?: AutomationRule[] }>("/automations").catch(() => null),
+        botFetch<{ agendas?: AgendaItem[] }>("/agendas").catch(() => null),
       ]);
       if (resAuto?.automations) setAutomations(resAuto.automations);
       if (resAgendas?.agendas) setAgendas(resAgendas.agendas);
     } catch {
       setStatus("offline");
     }
-  };
+  }, [fetchGroups]);
 
+  // Polling status bot: cepat di tab Koneksi (QR berganti), lambat di tab lain,
+  // dan berhenti saat tab browser tidak sedang dibuka.
   useEffect(() => {
-    fetchAllData();
-    const interval = setInterval(fetchAllData, 4000);
-    return () => clearInterval(interval);
-  }, []);
-
-  // Ambil daftar grup sekali saja saat status berubah jadi connected (aman dari rate-limit WA)
-  useEffect(() => {
-    if (status === "connected" && !groupsFetchedRef.current) {
-      groupsFetchedRef.current = true;
-      fetchGroups();
-    } else if (status !== "connected") {
-      groupsFetchedRef.current = false;
-    }
-  }, [status]);
+    if (!BOT_CONFIGURED) return;
+    const tick = () => {
+      if (!document.hidden) void fetchAllData();
+    };
+    const firstLoad = setTimeout(tick, 0);
+    const interval = setInterval(tick, activeMenu === "koneksi" ? 4000 : 10000);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      clearTimeout(firstLoad);
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [activeMenu, fetchAllData]);
 
   useEffect(() => {
     if (chatHistory.length > 1 || loadingChat) {
@@ -326,17 +377,21 @@ function WaBotDashboardContent() {
   }, [chatHistory, loadingChat]);
 
   const updateAiSettings = async (nextEnabled: boolean, nextTone: "ramah" | "formal") => {
+    const prevEnabled = aiEnabled;
+    const prevTone = aiTone;
     setAiEnabled(nextEnabled);
     setAiTone(nextTone);
     setSavingAi(true);
     try {
-      await fetch(`${BOT_API}/ai-config`, {
+      await botFetch("/ai-config", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ enabled: nextEnabled, tone: nextTone }),
       });
-    } catch {
-      // Tetap responsif di UI
+    } catch (err) {
+      // Kembalikan tampilan ke nilai lama agar tidak menipu admin
+      setAiEnabled(prevEnabled);
+      setAiTone(prevTone);
+      notifyAlert(errorMessage(err, "Gagal menyimpan pengaturan Smart Chat AI."));
     } finally {
       setSavingAi(false);
     }
@@ -346,29 +401,26 @@ function WaBotDashboardContent() {
     e.preventDefault();
     if (!newKeyword.trim() || !newReply.trim()) return;
     try {
-      const res = await fetch(`${BOT_API}/automations`, {
+      const data = await botFetch<{ automations?: AutomationRule[] }>("/automations", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ keyword: newKeyword, reply: newReply }),
       });
-      const data = await res.json();
-      if (data.success) {
-        setAutomations(data.automations);
-        setNewKeyword("");
-        setNewReply("");
-      }
-    } catch {
-      notifyAlert("Gagal menyimpan aturan automation. Pastikan server wa-bot menyala.");
+      if (data.automations) setAutomations(data.automations);
+      setNewKeyword("");
+      setNewReply("");
+    } catch (err) {
+      notifyAlert(errorMessage(err, "Gagal menyimpan aturan automation."));
     }
   };
 
   const handleDeleteAutomation = async (id: number) => {
     try {
-      const res = await fetch(`${BOT_API}/automations/${id}`, { method: "DELETE" });
-      const data = await res.json();
-      if (data.success) setAutomations(data.automations);
-    } catch {
-      notifyAlert("Gagal menghapus aturan.");
+      const data = await botFetch<{ automations?: AutomationRule[] }>(`/automations/${id}`, {
+        method: "DELETE",
+      });
+      if (data.automations) setAutomations(data.automations);
+    } catch (err) {
+      notifyAlert(errorMessage(err, "Gagal menghapus aturan."));
     }
   };
 
@@ -376,9 +428,8 @@ function WaBotDashboardContent() {
     e.preventDefault();
     if (!agendaKegiatan.trim()) return notifyAlert("Nama kegiatan wajib diisi.");
     try {
-      const res = await fetch(`${BOT_API}/agendas`, {
+      const data = await botFetch<{ agendas?: AgendaItem[] }>("/agendas", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           waktu: agendaWaktu.trim() || "Pk. 09.00 - Selesai",
           kegiatan: agendaKegiatan.trim(),
@@ -388,26 +439,22 @@ function WaBotDashboardContent() {
           scheduleFor: agendaSchedule,
         }),
       });
-      const data = await res.json();
-      if (data.success) {
-        setAgendas(data.agendas);
-        setAgendaWaktu("");
-        setAgendaKegiatan("");
-        setAgendaLokasi("");
-        setAgendaPeserta("");
-      }
-    } catch {
-      notifyAlert("Gagal menyimpan agenda. Pastikan server wa-bot menyala.");
+      if (data.agendas) setAgendas(data.agendas);
+      setAgendaWaktu("");
+      setAgendaKegiatan("");
+      setAgendaLokasi("");
+      setAgendaPeserta("");
+    } catch (err) {
+      notifyAlert(errorMessage(err, "Gagal menyimpan agenda."));
     }
   };
 
   const handleDeleteAgenda = async (id: number) => {
     try {
-      const res = await fetch(`${BOT_API}/agendas/${id}`, { method: "DELETE" });
-      const data = await res.json();
-      if (data.success) setAgendas(data.agendas);
-    } catch {
-      notifyAlert("Gagal menghapus agenda.");
+      const data = await botFetch<{ agendas?: AgendaItem[] }>(`/agendas/${id}`, { method: "DELETE" });
+      if (data.agendas) setAgendas(data.agendas);
+    } catch (err) {
+      notifyAlert(errorMessage(err, "Gagal menghapus agenda."));
     }
   };
 
@@ -415,20 +462,14 @@ function WaBotDashboardContent() {
     if (!selectedGroupJid) return notifyAlert("Pilih grup tujuan terlebih dahulu.");
     setBroadcastingAgendas(true);
     try {
-      const res = await fetch(`${BOT_API}/agendas/broadcast`, {
+      const data = await botFetch<{ agendas?: AgendaItem[] }>("/agendas/broadcast", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ target: selectedGroupJid, dateLabel: customDateLabel }),
       });
-      const data = await res.json();
-      if (data.success) {
-        setAgendas(data.agendas);
-        notifyAlert("Agenda Bidang Aptika berhasil dikirim ke grup WhatsApp!");
-      } else {
-        notifyAlert("Gagal: " + data.error);
-      }
-    } catch {
-      notifyAlert("Gagal menghubungi server bot.");
+      if (data.agendas) setAgendas(data.agendas);
+      notifyAlert("Agenda Bidang Aptika berhasil dikirim ke grup WhatsApp!");
+    } catch (err) {
+      notifyAlert(errorMessage(err, "Gagal mengirim agenda ke grup."));
     } finally {
       setBroadcastingAgendas(false);
     }
@@ -454,22 +495,16 @@ function WaBotDashboardContent() {
     const target = sendMode === "group" ? selectedGroupJid : customTarget;
     setSendingWa(true);
     try {
-      const res = await fetch(`${BOT_API}/send`, {
+      await botFetch("/send", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ target, message: waMessage }),
       });
-      const data = await res.json();
-      if (data.success) {
-        setWaMessage("");
-        setShowConfirmModal(false);
-        fetchAllData();
-        notifyAlert("Pesan berhasil dikirim ke WhatsApp!");
-      } else {
-        notifyAlert("Gagal: " + data.error);
-      }
-    } catch {
-      notifyAlert("Terjadi kesalahan koneksi ke server bot.");
+      setWaMessage("");
+      setShowConfirmModal(false);
+      void fetchAllData();
+      notifyAlert("Pesan berhasil dikirim ke WhatsApp!");
+    } catch (err) {
+      notifyAlert(errorMessage(err, "Gagal mengirim pesan WhatsApp."));
     } finally {
       setSendingWa(false);
     }
@@ -479,16 +514,11 @@ function WaBotDashboardContent() {
     if (!confirm("Yakin ingin memutuskan koneksi / logout sesi WhatsApp ini?")) return;
     setLoggingOut(true);
     try {
-      const res = await fetch(`${BOT_API}/logout`, { method: "POST" });
-      const data = await res.json();
-      if (data.success) {
-        notifyAlert("Sesi WhatsApp berhasil diputus.");
-        fetchAllData();
-      } else {
-        notifyAlert("Gagal logout: " + data.error);
-      }
-    } catch {
-      notifyAlert("Gagal menghubungi server bot.");
+      await botFetch("/logout", { method: "POST" });
+      notifyAlert("Sesi WhatsApp berhasil diputus.");
+      void fetchAllData();
+    } catch (err) {
+      notifyAlert(errorMessage(err, "Gagal memutus sesi WhatsApp."));
     } finally {
       setLoggingOut(false);
     }
@@ -500,20 +530,18 @@ function WaBotDashboardContent() {
     setLoadingChat(true);
 
     try {
-      const res = await fetch(`${BOT_API}/web-chat`, {
+      const data = await botFetch<{ reply?: string }>("/web-chat", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text: queryText }),
       });
-      const data = await res.json();
       setChatHistory((prev) => [...prev, { sender: "bot", text: data.reply || "Tidak ada balasan." }]);
-      if (queryText.toLowerCase().startsWith("/tambahagenda")) {
-        fetchAllData();
+      if (queryText.toLowerCase().startsWith("/aptikabot")) {
+        void fetchAllData();
       }
-    } catch {
+    } catch (err) {
       setChatHistory((prev) => [
         ...prev,
-        { sender: "bot", text: "Gagal terhubung ke layanan asisten bot. Pastikan server backend menyala." },
+        { sender: "bot", text: errorMessage(err, "Gagal terhubung ke layanan asisten bot.") },
       ]);
     } finally {
       setLoadingChat(false);
@@ -531,23 +559,23 @@ function WaBotDashboardContent() {
       <div className="pt-2 min-w-0">
         {/* ── KONTEN UTAMA ── */}
         <div className="flex-1 min-w-0 space-y-6">
-          {/* Banner Hijau-Teal */}
-          <div className="rounded-3xl bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 p-6 sm:p-8 text-white shadow-xl flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 relative overflow-hidden">
-            <div className="absolute -right-20 -bottom-20 w-80 h-80 rounded-full bg-white/10 blur-3xl pointer-events-none" />
-            <div className="flex-1 min-w-0 max-w-2xl relative z-10">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3.5 py-1 text-xs font-bold uppercase tracking-wider mb-2.5 text-white">
+          {/* Banner Navy (selaras AdminHeroSurface) */}
+          <AdminHeroSurface>
+          <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 text-white">
+            <div className="flex-1 min-w-0 max-w-2xl">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 border border-white/20 px-3.5 py-1 text-xs font-bold uppercase tracking-wider mb-2.5 text-[#93C5FD]">
                 <Bot size={13} /> Integrasi Layanan Otomatisasi & Smart Chat AI
               </span>
               <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
                 WhatsApp Bot & Asisten Data Aptika
               </h1>
-              <p className="mt-1.5 text-sm text-emerald-50">
-                Chat Personal & Grup, Perintah /tambahagenda Otomatis, Smart Answer Gemini AI, dan Scheduling Agenda Bidang Aptika
+              <p className="mt-1.5 text-sm text-slate-300">
+                Chat Personal & Grup, Perintah /aptikabot Otomatis, Smart Answer Gemini AI, dan Scheduling Agenda Bidang Aptika
               </p>
             </div>
 
-            <div className="flex flex-col gap-2.5 flex-shrink-0 relative z-10 w-full lg:w-64">
-              <div className="flex items-center gap-3 bg-white/15 backdrop-blur-md px-4 py-2.5 rounded-2xl border border-white/25">
+            <div className="flex flex-col gap-2.5 flex-shrink-0 w-full lg:w-64">
+              <div className="flex items-center gap-3 bg-white/10 backdrop-blur-md px-4 py-2.5 rounded-2xl border border-white/20">
                 <span
                   className={`w-3 h-3 rounded-full shrink-0 ${
                     status === "connected"
@@ -558,7 +586,7 @@ function WaBotDashboardContent() {
                   }`}
                 />
                 <div className="min-w-0">
-                  <div className="text-[11px] text-emerald-100 font-medium">WhatsApp Connection:</div>
+                  <div className="text-[11px] text-slate-300 font-medium">WhatsApp Connection:</div>
                   <div className="text-white font-extrabold text-sm capitalize truncate">
                     {status === "connected"
                       ? "Aktif & Terhubung"
@@ -569,15 +597,15 @@ function WaBotDashboardContent() {
                 </div>
               </div>
 
-              <div className="flex items-center justify-between bg-white/15 backdrop-blur-md px-4 py-2.5 rounded-2xl border border-white/25">
-                <span className="text-xs font-semibold text-emerald-50 flex items-center gap-1.5">
+              <div className="flex items-center justify-between bg-white/10 backdrop-blur-md px-4 py-2.5 rounded-2xl border border-white/20">
+                <span className="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
                   <Sparkles size={14} /> Smart Chat AI
                 </span>
                 <button
                   type="button"
                   onClick={() => updateAiSettings(!aiEnabled, aiTone)}
                   className={`px-3 py-1 rounded-full text-[11px] font-extrabold transition ${
-                    aiEnabled ? "bg-white text-emerald-700" : "bg-slate-900/40 text-slate-200"
+                    aiEnabled ? "bg-white text-[#0E2454]" : "bg-slate-900/40 text-slate-300"
                   }`}
                 >
                   {aiEnabled ? `ON (${aiTone})` : "OFF"}
@@ -585,24 +613,41 @@ function WaBotDashboardContent() {
               </div>
             </div>
           </div>
+          </AdminHeroSurface>
+
+          {!BOT_CONFIGURED && (
+            <div
+              role="alert"
+              className="rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-800 flex items-start gap-3"
+            >
+              <AlertTriangle size={18} className="mt-0.5 shrink-0 text-amber-600" />
+              <div>
+                <p className="font-bold">Server WA Bot belum dikonfigurasi</p>
+                <p className="mt-0.5 text-xs text-amber-700">
+                  Isi <code className="font-mono">NEXT_PUBLIC_WA_BOT_URL</code> di file <code className="font-mono">.env</code> frontend
+                  dengan alamat API bot (contoh: <code className="font-mono">https://bot.domain.go.id/api/wa</code>), lalu jalankan ulang aplikasi.
+                </p>
+              </div>
+            </div>
+          )}
 
           {/* ── KARTU RINGKASAN ── */}
           {activeMenu === "ringkasan" && (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <button
                 onClick={() => setActiveMenu("koneksi")}
-                className="text-left rounded-2xl border border-slate-100 bg-white/95 p-5 shadow-sm hover:border-emerald-300 transition"
+                className="text-left rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm hover:border-blue-300 transition"
               >
                 <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Koneksi WA</p>
                 <p className="mt-2 text-lg font-extrabold text-slate-800">
                   {status === "connected" ? "Terhubung" : status === "qr" ? "Scan QR" : "Offline"}
                 </p>
-                <p className="mt-1 text-xs text-emerald-600 font-semibold">Kelola QR & Sesi</p>
+                <p className="mt-1 text-xs text-[#1B3B82] font-semibold">Kelola QR & Sesi</p>
               </button>
 
               <button
                 onClick={() => setActiveMenu("smart-ai")}
-                className="text-left rounded-2xl border border-slate-100 bg-white/95 p-5 shadow-sm hover:border-emerald-300 transition"
+                className="text-left rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm hover:border-blue-300 transition"
               >
                 <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Smart Chat AI</p>
                 <p className="mt-2 text-lg font-extrabold text-slate-800">
@@ -615,16 +660,16 @@ function WaBotDashboardContent() {
 
               <button
                 onClick={() => setActiveMenu("scheduling")}
-                className="text-left rounded-2xl border border-slate-100 bg-white/95 p-5 shadow-sm hover:border-emerald-300 transition"
+                className="text-left rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm hover:border-blue-300 transition"
               >
                 <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Agenda Terjadwal</p>
                 <p className="mt-2 text-lg font-extrabold text-slate-800">{agendas.length} Agenda</p>
-                <p className="mt-1 text-xs text-emerald-600 font-semibold">Format Resmi Aptika</p>
+                <p className="mt-1 text-xs text-[#1B3B82] font-semibold">Format Resmi Aptika</p>
               </button>
 
               <button
                 onClick={() => setActiveMenu("automation")}
-                className="text-left rounded-2xl border border-slate-100 bg-white/95 p-5 shadow-sm hover:border-emerald-300 transition"
+                className="text-left rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm hover:border-blue-300 transition"
               >
                 <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Automation Manual</p>
                 <p className="mt-2 text-lg font-extrabold text-slate-800">{automations.length} Aturan</p>
@@ -635,15 +680,15 @@ function WaBotDashboardContent() {
 
           {/* ── MENU 2: KONEKSI WHATSAPP (QR CODE & SESI) ── */}
           {activeMenu === "koneksi" && (
-            <div className="rounded-2xl border border-slate-100 bg-white/95 p-6 shadow-sm space-y-6">
+            <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm space-y-6">
               <div className="flex items-center justify-between border-b border-slate-100 pb-4">
                 <div>
                   <h2 className="text-lg font-extrabold text-slate-900 flex items-center gap-2">
-                    <QrCode size={20} className="text-emerald-600" />
-                    Koneksi Perangkat WhatsApp (Baileys)
+                    <QrCode size={20} className="text-[#1B3B82]" />
+                    Koneksi Perangkat WhatsApp
                   </h2>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Tautkan nomor WhatsApp admin untuk mengaktifkan chat personal, grup, dan /tambahagenda
+                    Tautkan nomor WhatsApp admin untuk mengaktifkan chat personal, grup, dan /aptikabot
                   </p>
                 </div>
                 {status === "connected" && (
@@ -682,9 +727,13 @@ function WaBotDashboardContent() {
                   ) : (
                     <div className="py-10 space-y-2">
                       <QrCode size={48} className="mx-auto text-slate-300" />
-                      <p className="text-base font-extrabold text-slate-700">Server WA Bot Belum Terhubung</p>
+                      <p className="text-base font-extrabold text-slate-700">
+                        {BOT_CONFIGURED ? "Server WA Bot Belum Terhubung" : "Server WA Bot Belum Dikonfigurasi"}
+                      </p>
                       <p className="text-xs text-slate-500">
-                        Nyalakan service backend (node index.js di folder wa-bot) agar QR Code tampil di sini.
+                        {BOT_CONFIGURED
+                          ? "Nyalakan service backend (node index.js di folder wa-bot) agar QR Code tampil di sini."
+                          : BOT_NOT_CONFIGURED_MSG}
                       </p>
                     </div>
                   )}
@@ -693,7 +742,7 @@ function WaBotDashboardContent() {
                 <div className="space-y-3 text-sm text-slate-600">
                   <h3 className="font-extrabold text-slate-800">Langkah Penyambungan:</h3>
                   <ol className="list-decimal pl-5 space-y-2 text-xs leading-relaxed">
-                    <li>Pastikan service backend Node.js Baileys berjalan aktif di server/lokal.</li>
+                    <li>Pastikan service backend WA Bot berjalan aktif di server/lokal.</li>
                     <li>Buka aplikasi WhatsApp di ponsel admin yang akan dijadikan bot.</li>
                     <li>Pilih menu <strong>Perangkat Tertaut (Linked Devices)</strong> lalu tekan <strong>Tautkan Perangkat</strong>.</li>
                     <li>Arahkan kamera ke QR Code hingga status berubah menjadi <strong>Aktif & Terhubung</strong>.</li>
@@ -706,9 +755,9 @@ function WaBotDashboardContent() {
           {/* ── MENU 5: AUTOMATION (JAWABAN MANUAL) ── */}
           {activeMenu === "automation" && (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <div className="rounded-2xl border border-slate-100 bg-white/95 p-6 shadow-sm">
+              <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm">
                 <h2 className="text-lg font-extrabold text-slate-900 flex items-center gap-2 mb-1">
-                  <Sliders size={18} className="text-emerald-600" />
+                  <Sliders size={18} className="text-[#1B3B82]" />
                   Tambah Jawaban Manual (Automation)
                 </h2>
                 <p className="text-xs text-slate-500 mb-5">
@@ -723,7 +772,7 @@ function WaBotDashboardContent() {
                       value={newKeyword}
                       onChange={(e) => setNewKeyword(e.target.value)}
                       placeholder="Contoh: jam kerja, kontak admin, syarat magang"
-                      className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none"
+                      className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none"
                     />
                   </div>
                   <div>
@@ -733,19 +782,19 @@ function WaBotDashboardContent() {
                       value={newReply}
                       onChange={(e) => setNewReply(e.target.value)}
                       placeholder="Tulis teks balasan yang akan dikirim bot..."
-                      className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none"
+                      className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none"
                     />
                   </div>
                   <button
                     type="submit"
-                    className="w-full rounded-xl bg-emerald-600 hover:bg-emerald-700 py-2.5 text-sm font-bold text-white shadow-sm flex items-center justify-center gap-2 transition"
+                    className="w-full rounded-xl bg-[#0E2454] hover:bg-[#163473] py-2.5 text-sm font-bold text-white shadow-sm flex items-center justify-center gap-2 transition"
                   >
                     <Plus size={16} /> Simpan Aturan Automation
                   </button>
                 </form>
               </div>
 
-              <div className="rounded-2xl border border-slate-100 bg-white/95 p-6 shadow-sm">
+              <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm">
                 <h2 className="text-base font-extrabold text-slate-900 mb-4">
                   Daftar Kata Kunci Aktif ({automations.length})
                 </h2>
@@ -759,7 +808,7 @@ function WaBotDashboardContent() {
                         className="rounded-xl border border-slate-200/80 bg-slate-50 p-4 flex items-start justify-between gap-3"
                       >
                         <div className="min-w-0 flex-1">
-                          <span className="inline-block rounded-md bg-emerald-100 text-emerald-800 px-2 py-0.5 text-xs font-extrabold mb-1.5">
+                          <span className="inline-block rounded-md bg-[#DCE4F0] text-[#0E2454] px-2 py-0.5 text-xs font-extrabold mb-1.5">
                             {rule.keyword}
                           </span>
                           <p className="text-xs text-slate-600 whitespace-pre-line break-words">{rule.reply}</p>
@@ -782,11 +831,11 @@ function WaBotDashboardContent() {
           {/* ── MENU 6: SMART CHAT AI (GEMINI API & GAYA BAHASA) ── */}
           {activeMenu === "smart-ai" && (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <div className="rounded-2xl border border-slate-100 bg-white/95 p-6 shadow-sm space-y-5">
+              <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm space-y-5">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-4">
                   <div>
                     <h2 className="text-lg font-extrabold text-slate-900 flex items-center gap-2">
-                      <Sparkles size={18} className="text-emerald-600" />
+                      <Sparkles size={18} className="text-[#1B3B82]" />
                       Konfigurasi Smart Chat AI
                     </h2>
                     <p className="text-xs text-slate-500 mt-0.5">
@@ -799,7 +848,7 @@ function WaBotDashboardContent() {
                     disabled={savingAi}
                     className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold border transition ${
                       aiEnabled
-                        ? "bg-emerald-600 text-white border-emerald-600"
+                        ? "bg-[#0E2454] text-white border-[#0E2454]"
                         : "bg-slate-100 text-slate-600 border-slate-200"
                     }`}
                   >
@@ -817,8 +866,8 @@ function WaBotDashboardContent() {
                       onClick={() => updateAiSettings(aiEnabled, "ramah")}
                       className={`p-4 rounded-2xl border text-left transition ${
                         aiTone === "ramah"
-                          ? "bg-emerald-50 border-emerald-500 ring-1 ring-emerald-500"
-                          : "bg-white border-slate-200 hover:border-emerald-300"
+                          ? "bg-[#EEF3FA] border-[#1B3B82] ring-1 ring-[#1B3B82]"
+                          : "bg-white border-slate-200 hover:border-blue-300"
                       }`}
                     >
                       <p className="text-sm font-extrabold text-slate-800">Ramah & Santai</p>
@@ -832,8 +881,8 @@ function WaBotDashboardContent() {
                       onClick={() => updateAiSettings(aiEnabled, "formal")}
                       className={`p-4 rounded-2xl border text-left transition ${
                         aiTone === "formal"
-                          ? "bg-emerald-50 border-emerald-500 ring-1 ring-emerald-500"
-                          : "bg-white border-slate-200 hover:border-emerald-300"
+                          ? "bg-[#EEF3FA] border-[#1B3B82] ring-1 ring-[#1B3B82]"
+                          : "bg-white border-slate-200 hover:border-blue-300"
                       }`}
                     >
                       <p className="text-sm font-extrabold text-slate-800">Formal & Sopan</p>
@@ -845,7 +894,7 @@ function WaBotDashboardContent() {
                 </div>
 
                 <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 flex items-center gap-3 text-xs">
-                  <KeyRound size={18} className="text-emerald-600 shrink-0" />
+                  <KeyRound size={18} className="text-[#1B3B82] shrink-0" />
                   <div>
                     <p className="font-bold text-slate-800">Integrasi Gemini API Key</p>
                     <p className="text-slate-500">
@@ -855,14 +904,22 @@ function WaBotDashboardContent() {
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-slate-100 bg-white/95 p-6 shadow-sm space-y-4">
-                <h3 className="text-base font-extrabold text-slate-900">
-                  Simulasi Respons Perintah /tambahagenda
-                </h3>
+              <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm space-y-4">
+                <div className="flex items-start justify-between gap-3">
+                  <h3 className="text-base font-extrabold text-slate-900">
+                    Simulasi Respons Perintah /aptikabot
+                  </h3>
+                  <span className="shrink-0 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-700">
+                    Contoh tampilan
+                  </span>
+                </div>
+                <p className="-mt-2 text-[11px] text-slate-500">
+                  Ilustrasi gaya bahasa saja. Balasan bot yang sebenarnya bisa berbeda.
+                </p>
                 <div className="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-3 text-xs">
                   <div className="flex justify-end">
-                    <div className="bg-emerald-600 text-white rounded-2xl rounded-br-sm px-3.5 py-2.5 max-w-[85%]">
-                      /tambahagenda 13.00 - Selesai | Optimalisasi Aplikasi Dishut | Kantor Dishut | Kabid, Mdeni, Deri, Dwi
+                    <div className="bg-[#0E2454] text-white rounded-2xl rounded-br-sm px-3.5 py-2.5 max-w-[85%]">
+                      /aptikabot 13.00 - Selesai | Optimalisasi Aplikasi Dishut | Kantor Dishut | Kabid, Mdeni, Deri, Dwi
                     </div>
                   </div>
                   <div className="flex justify-start">
@@ -884,10 +941,10 @@ function WaBotDashboardContent() {
             <div className="space-y-6">
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                 {/* Form Input Agenda Terstruktur */}
-                <div className="lg:col-span-5 rounded-2xl border border-slate-100 bg-white/95 p-6 shadow-sm space-y-4">
+                <div className="lg:col-span-5 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm space-y-4">
                   <div>
                     <h2 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
-                      <CalendarClock size={18} className="text-emerald-600" />
+                      <CalendarClock size={18} className="text-[#1B3B82]" />
                       Input Agenda Bidang Aptika
                     </h2>
                     <p className="text-xs text-slate-500 mt-0.5">
@@ -903,7 +960,7 @@ function WaBotDashboardContent() {
                         value={agendaWaktu}
                         onChange={(e) => setAgendaWaktu(e.target.value)}
                         placeholder="Contoh: Pk. 08.30 - 10.00 WIB atau Pk. 13.00 - Selesai"
-                        className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+                        className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none"
                       />
                     </div>
 
@@ -914,7 +971,7 @@ function WaBotDashboardContent() {
                         value={agendaKegiatan}
                         onChange={(e) => setAgendaKegiatan(e.target.value)}
                         placeholder="Contoh: Desk Kuesioner Aplikasi Layanan PD Dinas Sosial"
-                        className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+                        className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none"
                       />
                     </div>
 
@@ -927,7 +984,7 @@ function WaBotDashboardContent() {
                         value={agendaLokasi}
                         onChange={(e) => setAgendaLokasi(e.target.value)}
                         placeholder={"Lokasi : RR Bidang Aptika\n(atau tempel Link Zoom, Meeting ID, dan Passcode)"}
-                        className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+                        className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none"
                       />
                     </div>
 
@@ -938,7 +995,7 @@ function WaBotDashboardContent() {
                         value={agendaPeserta}
                         onChange={(e) => setAgendaPeserta(e.target.value)}
                         placeholder="Contoh: Tim Layanan dan Tim Pengelolaan"
-                        className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+                        className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none"
                       />
                     </div>
 
@@ -947,7 +1004,7 @@ function WaBotDashboardContent() {
                       <select
                         value={agendaSchedule}
                         onChange={(e) => setAgendaSchedule(e.target.value)}
-                        className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm bg-white focus:border-emerald-500 focus:outline-none"
+                        className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm bg-white focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none"
                       >
                         <option value="Hari Ini (Segera)">Hari Ini (Segera)</option>
                         <option value="Besok 07:00 WIB">Besok 07:00 WIB (Cron Harian)</option>
@@ -957,24 +1014,24 @@ function WaBotDashboardContent() {
 
                     <button
                       type="submit"
-                      className="w-full rounded-xl bg-emerald-600 hover:bg-emerald-700 py-2.5 text-sm font-bold text-white flex items-center justify-center gap-2 transition shadow-sm"
+                      className="w-full rounded-xl bg-[#0E2454] hover:bg-[#163473] py-2.5 text-sm font-bold text-white flex items-center justify-center gap-2 transition shadow-sm"
                     >
                       <Plus size={16} /> Tambahkan ke Daftar Agenda
                     </button>
                   </form>
 
-                  <div className="rounded-xl bg-emerald-50 border border-emerald-200/70 p-3.5 text-xs text-emerald-800 space-y-1">
+                  <div className="rounded-xl bg-[#EEF3FA] border border-[#DCE4F0] p-3.5 text-xs text-[#0E2454] space-y-1">
                     <p className="font-extrabold flex items-center gap-1.5">
                       <Terminal size={13} /> Format Perintah dari Grup WA:
                     </p>
                     <p className="leading-relaxed">
-                      <code>/tambahagenda 10.00 - Selesai | Rapat Tim | RR Bidang Aptika | Dwi, Angga</code>
+                      <code>/aptikabot 10.00 - Selesai | Rapat Tim | RR Bidang Aptika | Dwi, Angga</code>
                     </p>
                   </div>
                 </div>
 
                 {/* Live Preview Format Resmi WhatsApp + Kontrol Kirim */}
-                <div className="lg:col-span-7 rounded-2xl border border-slate-100 bg-white/95 p-6 shadow-sm flex flex-col space-y-4">
+                <div className="lg:col-span-7 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm flex flex-col space-y-4">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
                     <div>
                       <h2 className="text-base font-extrabold text-slate-900">
@@ -987,9 +1044,9 @@ function WaBotDashboardContent() {
                     <button
                       type="button"
                       onClick={handleCopyPreview}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 text-xs font-bold text-slate-700 transition self-start sm:self-auto"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-[#EEF3FA] hover:text-[#0E2454] text-xs font-bold text-slate-700 transition self-start sm:self-auto"
                     >
-                      {copiedPreview ? <Check size={14} className="text-emerald-600" /> : <Copy size={14} />}
+                      {copiedPreview ? <Check size={14} className="text-[#1B3B82]" /> : <Copy size={14} />}
                       {copiedPreview ? "Tersalin!" : "Salin Teks"}
                     </button>
                   </div>
@@ -1005,7 +1062,7 @@ function WaBotDashboardContent() {
                         value={customDateLabel}
                         onChange={(e) => setCustomDateLabel(e.target.value)}
                         placeholder="Contoh: Kamis, 3 Desember 2026"
-                        className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold focus:border-emerald-500 focus:outline-none"
+                        className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none"
                       />
                     </div>
                     <div>
@@ -1015,9 +1072,9 @@ function WaBotDashboardContent() {
                         </label>
                         <button
                           type="button"
-                          onClick={fetchGroups}
+                          onClick={() => fetchGroups(true)}
                           disabled={loadingGroups || status !== "connected"}
-                          className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-600 hover:text-emerald-700 disabled:opacity-50"
+                          className="inline-flex items-center gap-1 text-[10px] font-bold text-[#1B3B82] hover:text-[#0E2454] disabled:opacity-50"
                         >
                           <RefreshCw size={10} className={loadingGroups ? "animate-spin" : ""} />
                           {loadingGroups ? "Memuat..." : "Refresh"}
@@ -1027,7 +1084,7 @@ function WaBotDashboardContent() {
                         <select
                           value={selectedGroupJid}
                           onChange={(e) => setSelectedGroupJid(e.target.value)}
-                          className="flex-1 min-w-0 rounded-xl border border-slate-200 px-3 py-2 text-xs bg-white focus:border-emerald-500 focus:outline-none"
+                          className="flex-1 min-w-0 rounded-xl border border-slate-200 px-3 py-2 text-xs bg-white focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none"
                         >
                           {groups.length === 0 ? (
                             <option value="">(Grup belum termuat)</option>
@@ -1043,7 +1100,7 @@ function WaBotDashboardContent() {
                           type="button"
                           onClick={handleBroadcastAgendas}
                           disabled={broadcastingAgendas || agendas.length === 0 || status !== "connected"}
-                          className="rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white disabled:opacity-50 flex items-center gap-1.5 shrink-0 transition"
+                          className="rounded-xl bg-[#0E2454] hover:bg-[#163473] px-3.5 py-2 text-xs font-bold text-white disabled:opacity-50 flex items-center gap-1.5 shrink-0 transition"
                         >
                           <Send size={13} /> {broadcastingAgendas ? "Mengirim..." : "Share WA"}
                         </button>
@@ -1061,13 +1118,13 @@ function WaBotDashboardContent() {
               </div>
 
               {/* Daftar Item Agenda Terstruktur (Bisa Hapus Per Item) */}
-              <div className="rounded-2xl border border-slate-100 bg-white/95 p-6 shadow-sm space-y-4">
+              <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm space-y-4">
                 <h3 className="text-base font-extrabold text-slate-900">
                   Daftar Butir Agenda Tercatat ({sortedAgendas.length})
                 </h3>
                 {sortedAgendas.length === 0 ? (
                   <p className="text-xs text-slate-400 italic py-4">
-                    Belum ada agenda tersimpan. Tambahkan melalui form di atas atau ketik <code>/tambahagenda</code> di grup WhatsApp / Web Chat.
+                    Belum ada agenda tersimpan. Tambahkan melalui form di atas atau ketik <code>/aptikabot</code> di grup WhatsApp / Web Chat.
                   </p>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -1078,10 +1135,10 @@ function WaBotDashboardContent() {
                       >
                         <div className="min-w-0 flex-1 space-y-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="px-2 py-0.5 rounded-md bg-emerald-600 text-white text-[10px] font-extrabold">
+                            <span className="px-2 py-0.5 rounded-md bg-[#0E2454] text-white text-[10px] font-extrabold">
                               #{idx + 1}
                             </span>
-                            <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700">
+                            <span className="inline-flex items-center gap-1 text-xs font-bold text-[#1B3B82]">
                               <Clock size={12} /> {item.waktu}
                             </span>
                             <span
@@ -1127,24 +1184,24 @@ function WaBotDashboardContent() {
               {/* Web Chat & Kategori */}
               {(activeMenu === "ringkasan" || activeMenu === "chat") && (
                 <div
-                  className={`flex flex-col rounded-2xl border border-slate-100 bg-white/95 p-6 shadow-sm h-[620px] min-w-0 ${
+                  className={`flex flex-col rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm h-[620px] min-w-0 ${
                     activeMenu === "chat" ? "lg:col-span-2" : ""
                   }`}
                 >
                   <div className="border-b border-slate-100 pb-3 flex items-center justify-between gap-2">
                     <div className="min-w-0">
                       <h2 className="text-lg font-extrabold text-slate-900 flex items-center gap-2">
-                        <MessageSquare size={18} className="text-emerald-600 shrink-0" />
+                        <MessageSquare size={18} className="text-[#1B3B82] shrink-0" />
                         Tanya Bot Aptika (Web Chat)
                       </h2>
                       <p className="text-xs text-slate-500 mt-0.5">
-                        Akses database instan, uji perintah /tambahagenda, dan Smart Chat AI
+                        Akses database instan, uji perintah /aptikabot, dan Smart Chat AI
                       </p>
                     </div>
                     <span
                       className={`shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold ${
                         aiEnabled
-                          ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                          ? "bg-[#EEF3FA] text-[#1B3B82] border border-[#DCE4F0]"
                           : "bg-slate-100 text-slate-500 border border-slate-200"
                       }`}
                     >
@@ -1168,8 +1225,8 @@ function WaBotDashboardContent() {
                             onClick={() => setSelectedCategory(cat.id)}
                             className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition flex items-center gap-1.5 ${
                               isActive
-                                ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
-                                : "bg-white text-slate-600 border-slate-200 hover:border-emerald-300 hover:text-emerald-700"
+                                ? "bg-[#0E2454] text-white border-[#0E2454] shadow-xs"
+                                : "bg-white text-slate-600 border-slate-200 hover:border-blue-300 hover:text-[#0E2454]"
                             }`}
                           >
                             <Icon size={13} /> {cat.label}
@@ -1185,7 +1242,7 @@ function WaBotDashboardContent() {
                           type="button"
                           onClick={() => sendQueryToBot(item.query)}
                           disabled={loadingChat}
-                          className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-bold border border-emerald-200/70 transition active:scale-95"
+                          className="px-2.5 py-1 rounded-lg bg-[#EEF3FA] hover:bg-[#DCE4F0] text-[#1B3B82] text-[11px] font-bold border border-[#DCE4F0] transition active:scale-95"
                         >
                           + {item.label}
                         </button>
@@ -1201,7 +1258,7 @@ function WaBotDashboardContent() {
                               e.target.value = "";
                             }
                           }}
-                          className="px-2.5 py-1 rounded-lg bg-white hover:bg-emerald-50 text-emerald-700 text-[11px] font-bold border border-emerald-200/70 focus:border-emerald-500 focus:outline-none cursor-pointer transition"
+                          className="px-2.5 py-1 rounded-lg bg-white hover:bg-[#EEF3FA] text-[#1B3B82] text-[11px] font-bold border border-[#DCE4F0] focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none cursor-pointer transition"
                         >
                           <option value="">+ Pilih Bulan Magang...</option>
                           {DAFTAR_BULAN.map((bulan) => (
@@ -1227,7 +1284,7 @@ function WaBotDashboardContent() {
                         <div
                           className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm whitespace-pre-line break-words leading-relaxed ${
                             item.sender === "user"
-                              ? "bg-emerald-600 text-white shadow-sm"
+                              ? "bg-[#0E2454] text-white shadow-sm"
                               : "bg-slate-100 text-slate-800 border border-slate-200/60"
                           }`}
                         >
@@ -1237,9 +1294,9 @@ function WaBotDashboardContent() {
                     ))}
                     {loadingChat && (
                       <div className="flex items-center gap-2 text-xs text-slate-400 italic bg-slate-50 p-3 rounded-2xl w-fit">
-                        <span className="w-2 h-2 rounded-full bg-emerald-500 animate-bounce" />
-                        <span className="w-2 h-2 rounded-full bg-emerald-500 animate-bounce [animation-delay:0.2s]" />
-                        <span className="w-2 h-2 rounded-full bg-emerald-500 animate-bounce [animation-delay:0.4s]" />
+                        <span className="w-2 h-2 rounded-full bg-blue-500 animate-bounce" />
+                        <span className="w-2 h-2 rounded-full bg-blue-500 animate-bounce [animation-delay:0.2s]" />
+                        <span className="w-2 h-2 rounded-full bg-blue-500 animate-bounce [animation-delay:0.4s]" />
                         Bot sedang memproses...
                       </div>
                     )}
@@ -1259,13 +1316,13 @@ function WaBotDashboardContent() {
                       type="text"
                       value={chatInput}
                       onChange={(e) => setChatInput(e.target.value)}
-                      placeholder={`Tanya seputar ${activeCategoryObj.label} atau ketik /tambahagenda...`}
-                      className="flex-1 min-w-0 rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:border-emerald-500 focus:outline-none"
+                      placeholder={`Tanya seputar ${activeCategoryObj.label} atau ketik /aptikabot...`}
+                      className="flex-1 min-w-0 rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none"
                     />
                     <button
                       type="submit"
                       disabled={loadingChat}
-                      className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-700 transition shadow-sm flex items-center gap-1.5 disabled:opacity-50 shrink-0"
+                      className="rounded-xl bg-[#0E2454] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#163473] transition shadow-sm flex items-center gap-1.5 disabled:opacity-50 shrink-0"
                     >
                       <Send size={15} /> Kirim
                     </button>
@@ -1280,18 +1337,18 @@ function WaBotDashboardContent() {
                 }`}
               >
                 {(activeMenu === "ringkasan" || activeMenu === "broadcast") && (
-                  <div className="rounded-2xl border border-slate-100 bg-white/95 p-6 shadow-sm">
+                  <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm">
                     <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
                       <div>
                         <h2 className="text-lg font-extrabold text-slate-900 flex items-center gap-2">
-                          <Megaphone size={18} className="text-emerald-600" />
+                          <Megaphone size={18} className="text-[#1B3B82]" />
                           Chat Personal (One-by-One) & Broadcast Grup
                         </h2>
                         <p className="text-xs text-slate-500 mt-0.5">
                           Kirim pesan langsung ke grup WhatsApp atau nomor personal dari admin
                         </p>
                       </div>
-                      <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                      <div className="w-9 h-9 rounded-xl bg-[#EEF3FA] text-[#1B3B82] flex items-center justify-center shrink-0">
                         <Radio size={18} />
                       </div>
                     </div>
@@ -1303,7 +1360,7 @@ function WaBotDashboardContent() {
                           onClick={() => setSendMode("group")}
                           className={`py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition ${
                             sendMode === "group"
-                              ? "bg-white text-emerald-700 shadow-xs"
+                              ? "bg-white text-[#1B3B82] shadow-xs"
                               : "text-slate-600 hover:text-slate-900"
                           }`}
                         >
@@ -1314,7 +1371,7 @@ function WaBotDashboardContent() {
                           onClick={() => setSendMode("personal")}
                           className={`py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition ${
                             sendMode === "personal"
-                              ? "bg-white text-emerald-700 shadow-xs"
+                              ? "bg-white text-[#1B3B82] shadow-xs"
                               : "text-slate-600 hover:text-slate-900"
                           }`}
                         >
@@ -1328,9 +1385,9 @@ function WaBotDashboardContent() {
                             <label className="block text-xs font-bold text-slate-700">Pilih Grup Target</label>
                             <button
                               type="button"
-                              onClick={fetchGroups}
+                              onClick={() => fetchGroups(true)}
                               disabled={loadingGroups || status !== "connected"}
-                              className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600 hover:text-emerald-700 disabled:opacity-50"
+                              className="inline-flex items-center gap-1 text-[11px] font-bold text-[#1B3B82] hover:text-[#0E2454] disabled:opacity-50"
                             >
                               <RefreshCw size={11} className={loadingGroups ? "animate-spin" : ""} />
                               {loadingGroups ? "Memuat..." : "Refresh Grup"}
@@ -1340,7 +1397,7 @@ function WaBotDashboardContent() {
                             <select
                               value={selectedGroupJid}
                               onChange={(e) => setSelectedGroupJid(e.target.value)}
-                              className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm bg-white focus:border-emerald-500 focus:outline-none appearance-none"
+                              className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm bg-white focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none appearance-none"
                             >
                               {groups.length === 0 ? (
                                 <option value="">(Menunggu bot terhubung / memuat daftar grup...)</option>
@@ -1368,7 +1425,7 @@ function WaBotDashboardContent() {
                             value={customTarget}
                             onChange={(e) => setCustomTarget(e.target.value)}
                             placeholder="Masukkan nomor personal..."
-                            className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none"
+                            className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none"
                           />
                         </div>
                       )}
@@ -1379,21 +1436,21 @@ function WaBotDashboardContent() {
                           <button
                             type="button"
                             onClick={() => setWaMessage(officialAgendaPreview)}
-                            className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold border border-emerald-200/70 transition flex items-center gap-1"
+                            className="px-2.5 py-1 rounded-lg bg-[#EEF3FA] hover:bg-[#DCE4F0] text-[#1B3B82] text-xs font-bold border border-[#DCE4F0] transition flex items-center gap-1"
                           >
                             <CalendarClock size={12} /> Muat Rekap Agenda Resmi
                           </button>
                           <button
                             type="button"
                             onClick={() => setWaMessage(BROADCAST_TEMPLATES.pengumuman)}
-                            className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 text-slate-600 text-xs font-semibold transition flex items-center gap-1"
+                            className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-[#EEF3FA] hover:text-[#0E2454] text-slate-600 text-xs font-semibold transition flex items-center gap-1"
                           >
                             <Megaphone size={12} /> Pengumuman
                           </button>
                           <button
                             type="button"
                             onClick={() => setWaMessage(BROADCAST_TEMPLATES.rapat)}
-                            className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 text-slate-600 text-xs font-semibold transition flex items-center gap-1"
+                            className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-[#EEF3FA] hover:text-[#0E2454] text-slate-600 text-xs font-semibold transition flex items-center gap-1"
                           >
                             <FileText size={12} /> Undangan Rapat
                           </button>
@@ -1407,14 +1464,14 @@ function WaBotDashboardContent() {
                           value={waMessage}
                           onChange={(e) => setWaMessage(e.target.value)}
                           placeholder="Tulis pesan untuk dikirim ke grup atau nomor personal..."
-                          className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none"
+                          className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none"
                         />
                       </div>
 
                       <button
                         type="submit"
                         disabled={status !== "connected"}
-                        className="w-full rounded-xl bg-emerald-600 hover:bg-emerald-700 py-3 text-sm font-extrabold text-white shadow-md disabled:opacity-50 transition flex items-center justify-center gap-2"
+                        className="w-full rounded-xl bg-[#0E2454] hover:bg-[#163473] py-3 text-sm font-extrabold text-white shadow-md disabled:opacity-50 transition flex items-center justify-center gap-2"
                       >
                         <Rocket size={16} /> Lanjutkan & Preview Pesan
                       </button>
@@ -1423,9 +1480,9 @@ function WaBotDashboardContent() {
                 )}
 
                 {(activeMenu === "ringkasan" || activeMenu === "log") && (
-                  <div className="rounded-2xl border border-slate-100 bg-white/95 p-6 shadow-sm min-w-0">
+                  <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm min-w-0">
                     <h2 className="text-base font-extrabold text-slate-900 mb-3 flex items-center gap-2">
-                      <Activity size={16} className="text-emerald-600" /> Log Pesan WhatsApp Terbaru
+                      <Activity size={16} className="text-[#1B3B82]" /> Log Pesan WhatsApp Terbaru
                     </h2>
                     <div className="max-h-56 overflow-y-auto space-y-2 pr-1">
                       {logs.length === 0 ? (
@@ -1440,8 +1497,8 @@ function WaBotDashboardContent() {
                               <span
                                 className={`mr-2 inline-block rounded-md px-1.5 py-0.5 font-extrabold ${
                                   log.direction === "IN"
-                                    ? "bg-blue-100 text-blue-700"
-                                    : "bg-emerald-100 text-emerald-700"
+                                    ? "bg-sky-100 text-sky-700"
+                                    : "bg-[#0E2454] text-white"
                                 }`}
                               >
                                 {log.direction === "IN" ? "MASUK" : "KELUAR"}
@@ -1468,7 +1525,7 @@ function WaBotDashboardContent() {
           <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100">
             <div className="flex items-center justify-between border-b border-slate-100 pb-4">
               <h3 className="text-lg font-extrabold text-slate-900 flex items-center gap-2">
-                <CheckCircle2 size={20} className="text-emerald-600" /> Konfirmasi Kirim Pesan
+                <CheckCircle2 size={20} className="text-[#1B3B82]" /> Konfirmasi Kirim Pesan
               </h3>
               <button onClick={() => setShowConfirmModal(false)} className="text-slate-400 hover:text-slate-600">
                 <X size={20} />
@@ -1513,7 +1570,7 @@ function WaBotDashboardContent() {
                 type="button"
                 disabled={sendingWa}
                 onClick={handleExecuteSendWa}
-                className="flex-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 py-3 text-sm font-bold text-white shadow-md transition flex items-center justify-center gap-2 disabled:opacity-50"
+                className="flex-1 rounded-xl bg-[#0E2454] hover:bg-[#163473] py-3 text-sm font-bold text-white shadow-md transition flex items-center justify-center gap-2 disabled:opacity-50"
               >
                 {sendingWa ? "Mengirim..." : "Ya, Kirim Sekarang"}
               </button>
@@ -1528,7 +1585,11 @@ function WaBotDashboardContent() {
 export default function WaBotDashboardPage() {
   return (
     <Suspense fallback={null}>
-      <WaBotDashboardContent />
+      {/* Hanya Administrator: halaman ini bisa mengirim pesan atas nama bot.
+          Pengaman utama tetap harus ada di API wa-bot (lihat audit, langkah 1). */}
+      <ServiceRouteGuard requireAdmin>
+        <WaBotDashboardContent />
+      </ServiceRouteGuard>
     </Suspense>
   );
 }
