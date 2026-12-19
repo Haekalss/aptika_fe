@@ -22,7 +22,6 @@ import {
   LayoutDashboard,
   Lock,
   LogOut,
-  Menu,
   Printer,
   RefreshCw,
   ShieldCheck,
@@ -83,15 +82,18 @@ interface PortalMagangProfile {
   } | null;
 }
 
-type PortalTab = "dashboard" | "profil";
+type PortalTab = "dashboard" | "unggah" | "unduh" | "profil";
 
 const PORTAL_NAV_ITEMS: {
   id: PortalTab;
   label: string;
+  mobileLabel: string;
   icon: React.ElementType;
 }[] = [
-  { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { id: "profil", label: "Data Pendaftaran", icon: User },
+  { id: "dashboard", label: "Dashboard", mobileLabel: "Beranda", icon: LayoutDashboard },
+  { id: "unggah", label: "Unggah Berkas", mobileLabel: "Unggah", icon: Upload },
+  { id: "unduh", label: "Cetak & Unduh", mobileLabel: "Unduh", icon: Download },
+  { id: "profil", label: "Data Pendaftaran", mobileLabel: "Profil", icon: User },
 ];
 
 const INDONESIAN_MONTHS = [
@@ -121,6 +123,183 @@ function formatDateId(dateString?: string | null): string {
     return dateString;
   }
   return `${day} ${INDONESIAN_MONTHS[monthIdx]} ${year}`;
+}
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+interface PortalUploadCardProps {
+  id: string;
+  title: string;
+  subtitle: string;
+  formatHint: string;
+  accept: string;
+  icon: React.ElementType;
+  savedUrl?: string | null;
+  savedLabel: string;
+  file: File | null;
+  uploading: boolean;
+  onSelectFile: (file: File | null) => void;
+  onSubmit: (e: React.FormEvent) => void;
+  helperLink?: { label: string; onClick: () => void };
+}
+
+function PortalUploadCard({
+  id,
+  title,
+  subtitle,
+  formatHint,
+  accept,
+  icon: Icon,
+  savedUrl,
+  savedLabel,
+  file,
+  uploading,
+  onSelectFile,
+  onSubmit,
+  helperLink,
+}: PortalUploadCardProps) {
+  const isUploaded = Boolean(savedUrl);
+
+  return (
+    <SurfaceCard className="border-[#DCE4F0] shadow-[0_4px_18px_rgba(14,36,84,0.05)] overflow-hidden flex flex-col">
+      {/* Header */}
+      <div className="px-4 py-3.5 border-b border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className="w-8 h-8 rounded-xl bg-[#EEF3FA] text-[#0E2454] flex items-center justify-center shrink-0">
+            <Icon size={16} aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <h2 className="text-[13px] font-extrabold text-[#0E2454] truncate">
+              {title}
+            </h2>
+            <p className="text-[11px] text-[#526077] truncate">{subtitle}</p>
+          </div>
+        </div>
+        <span
+          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-bold border shrink-0 ${
+            isUploaded
+              ? "bg-[#E7F6EE] text-[#006B37] border-[#BBF7D0]"
+              : "bg-[#FEF3C7] text-[#92400E] border-[#FDE68A]"
+          }`}
+        >
+          {isUploaded ? (
+            <CheckCircle2 size={11} aria-hidden="true" />
+          ) : (
+            <Clock size={11} aria-hidden="true" />
+          )}
+          <span>{isUploaded ? "Lengkap" : "Belum"}</span>
+        </span>
+      </div>
+
+      {/* Body */}
+      <form
+        onSubmit={onSubmit}
+        className="p-3 sm:p-4 flex-1 flex flex-col justify-between gap-2.5 sm:gap-3.5"
+      >
+        <div className="space-y-2 sm:space-y-3">
+          {/* Custom Dropzone File Picker */}
+          <div>
+            <input
+              id={id}
+              type="file"
+              accept={accept}
+              onChange={(e) => onSelectFile(e.target.files?.[0] || null)}
+              className="sr-only"
+            />
+            {file ? (
+              <div className="rounded-xl border border-[#1B3B82] bg-[#EEF3FA] p-2.5 sm:p-3 flex items-center justify-between gap-2.5">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="w-8 h-8 rounded-lg bg-[#0E2454] text-white flex items-center justify-center shrink-0">
+                    <FileText size={15} aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-[#0E2454] truncate">
+                      {file.name}
+                    </p>
+                    <p className="text-[10.5px] text-[#475569] tabular-nums">
+                      {formatFileSize(file.size)} • Siap diunggah
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onSelectFile(null)}
+                  aria-label="Batalkan pilihan file"
+                  className="w-7 h-7 rounded-lg text-[#475569] hover:text-[#B91C1C] hover:bg-white/80 flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+                >
+                  <X size={14} aria-hidden="true" />
+                </button>
+              </div>
+            ) : (
+              <label
+                htmlFor={id}
+                className="flex flex-row sm:flex-col items-center sm:justify-center text-left sm:text-center gap-2.5 sm:gap-1.5 rounded-xl border border-dashed border-[#CBD5E1] hover:border-[#1B3B82] bg-[#F8FAFC] hover:bg-[#EEF3FA]/60 px-3 py-3 sm:py-5 transition-colors cursor-pointer"
+              >
+                <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white border border-[#DCE4F0] text-[#1B3B82] flex items-center justify-center shadow-xs shrink-0">
+                  <Upload size={15} aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <span className="block text-xs font-bold text-[#0E2454] truncate">
+                    {isUploaded ? "Pilih berkas baru" : "Pilih berkas untuk diunggah"}
+                  </span>
+                  <span className="block text-[10.5px] sm:text-[11px] text-[#64748B]">
+                    {formatHint}
+                  </span>
+                </div>
+              </label>
+            )}
+          </div>
+
+          {/* Saved file status OR helper link */}
+          {savedUrl ? (
+            <a
+              href={savedUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full h-9 px-3 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] text-[#0E2454] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
+            >
+              <FileCheck2 size={14} aria-hidden="true" className="text-[#006B37]" />
+              <span className="truncate">{savedLabel}</span>
+              <ExternalLink size={12} aria-hidden="true" className="text-[#64748B] shrink-0" />
+            </a>
+          ) : helperLink ? (
+            <button
+              type="button"
+              onClick={helperLink.onClick}
+              className="w-full h-9 px-3 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] text-[#1B3B82] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <Printer size={13} aria-hidden="true" />
+              <span>{helperLink.label}</span>
+            </button>
+          ) : null}
+        </div>
+
+        {/* Uniform Primary Upload Button */}
+        <button
+          type="submit"
+          disabled={uploading || !file}
+          className={`w-full h-10 px-4 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors ${
+            file && !uploading
+              ? "bg-[#0E2454] hover:bg-[#1B3B82] text-white shadow-[0_4px_12px_rgba(14,36,84,0.18)] cursor-pointer"
+              : "bg-[#E2E8F0] text-[#64748B] cursor-not-allowed"
+          }`}
+        >
+          <Upload size={14} aria-hidden="true" />
+          <span>
+            {uploading
+              ? "Mengunggah..."
+              : isUploaded
+              ? "Simpan Perubahan"
+              : "Unggah Berkas"}
+          </span>
+        </button>
+      </form>
+    </SurfaceCard>
+  );
 }
 
 function getStatusBadgeClass(status: string): string {
@@ -204,7 +383,6 @@ export default function PortalMagangPage() {
   const authUser = useAuthStore((s) => s.user);
 
   const [activeTab, setActiveTab] = useState<PortalTab>("dashboard");
-  const [mobileOpen, setMobileOpen] = useState(false);
 
   const [profile, setProfile] = useState<PortalMagangProfile | null>(null);
   const [loading, setLoading] = useState(true);
@@ -253,15 +431,6 @@ export default function PortalMagangPage() {
       router.replace("/dashboard");
     }
   }, [mounted, initialized, isAdmin, isMagang, authUser, router]);
-
-  useEffect(() => {
-    if (!mobileOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMobileOpen(false);
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [mobileOpen]);
 
   useEffect(() => {
     if (!mounted || !initialized || !isMagang) return;
@@ -581,46 +750,20 @@ export default function PortalMagangPage() {
       <TriColorBar className="sticky top-0 z-50 print:hidden" />
 
       <div className="flex-1 min-h-0 w-full flex bg-[#0E2454]">
-        {/* Mobile Backdrop */}
-        {mobileOpen && (
-          <div
-            className="fixed inset-0 z-40 bg-slate-950/50 backdrop-blur-[2px] lg:hidden print:hidden"
-            onClick={() => setMobileOpen(false)}
-          />
-        )}
-
-        {/* Sidebar Peserta Magang */}
+        {/* Sidebar Peserta Magang (Desktop Only — Mobile memakai Bottom Bar) */}
         <aside
           aria-label="Navigasi Portal Peserta Magang"
-          className={`fixed inset-y-0 left-0 z-50 w-[min(280px,85vw)] lg:w-[256px] bg-[#0E2454] text-white flex flex-col pb-[env(safe-area-inset-bottom)] lg:pb-0 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] lg:sticky lg:top-[3px] lg:h-[calc(100dvh-3px)] lg:translate-x-0 shrink-0 print:hidden ${
-            mobileOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full"
-          }`}
+          className="hidden lg:flex lg:sticky lg:top-[3px] lg:h-[calc(100dvh-3px)] w-[256px] bg-[#0E2454] text-white flex-col shrink-0 print:hidden"
         >
-          <TriColorBar className="lg:hidden" />
-
           {/* Brand Header */}
           <div className="px-5 h-14 flex items-center justify-between gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => {
-                setActiveTab("dashboard");
-                setMobileOpen(false);
-              }}
+              onClick={() => setActiveTab("dashboard")}
               className="min-w-0 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FACC15] rounded-xl"
             >
               <AptikaBrandMark variant="sidebar" />
             </button>
-
-            {mobileOpen && (
-              <button
-                type="button"
-                onClick={() => setMobileOpen(false)}
-                aria-label="Tutup menu navigasi"
-                className="lg:hidden w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FACC15]"
-              >
-                <X size={17} aria-hidden="true" />
-              </button>
-            )}
           </div>
 
           {/* Navigation Menu */}
@@ -640,7 +783,6 @@ export default function PortalMagangPage() {
                       onClick={() => {
                         setActiveTab(item.id);
                         setDocNotice(null);
-                        setMobileOpen(false);
                       }}
                       className={`w-full min-h-[44px] px-3.5 rounded-xl text-[13px] flex items-center gap-3 transition-colors duration-150 cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FACC15] ${
                         isActive
@@ -667,10 +809,7 @@ export default function PortalMagangPage() {
           <div className="p-3.5 border-t border-white/10 shrink-0">
             <button
               type="button"
-              onClick={() => {
-                setMobileOpen(false);
-                setLogoutModalOpen(true);
-              }}
+              onClick={() => setLogoutModalOpen(true)}
               className="group w-full min-h-[44px] px-2.5 rounded-xl hover:bg-white/10 active:scale-[0.99] text-[#E2E8F0] hover:text-white text-[13px] font-medium flex items-center gap-3 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300"
             >
               <span className="w-8 h-8 rounded-lg bg-red-500/15 text-red-400 group-hover:bg-red-500 group-hover:text-white flex items-center justify-center shrink-0 transition-colors">
@@ -685,45 +824,56 @@ export default function PortalMagangPage() {
         <div className="flex-1 min-w-0 flex flex-col bg-[#0E2454]">
           {/* Sticky TopBar */}
           <header className="sticky top-[3px] z-30 bg-[#0E2454] text-white print:hidden">
-            <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-7 h-12 sm:h-14 flex items-center justify-between gap-2.5">
-              <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+            <div className="max-w-[1440px] mx-auto px-3.5 sm:px-6 lg:px-7 h-12 sm:h-14 flex items-center justify-between gap-2.5">
+              {/* Mobile Brand + Active Title */}
+              <div className="flex lg:hidden items-center gap-2.5 min-w-0">
                 <button
                   type="button"
-                  onClick={() => setMobileOpen(true)}
-                  aria-label="Buka menu navigasi"
-                  className="lg:hidden h-8 px-2.5 rounded-lg bg-white/10 hover:bg-white/20 text-white inline-flex items-center justify-center gap-1.5 text-[11px] font-bold shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FACC15]"
+                  onClick={() => setActiveTab("dashboard")}
+                  className="text-left cursor-pointer shrink-0"
                 >
-                  <Menu size={15} aria-hidden="true" />
-                  <span>Menu</span>
+                  <AptikaBrandMark variant="sidebar" />
                 </button>
-
-                <nav
-                  aria-label="Lokasi dan waktu"
-                  className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1 text-[11px] sm:text-[13px]"
-                >
-                  {activeTab === "profil" ? (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => setActiveTab("dashboard")}
-                        className="font-semibold text-[#93C5FD] hover:text-white transition-colors truncate cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FACC15] rounded"
-                      >
-                        Portal Magang
-                      </button>
-                      <ChevronRight
-                        size={13}
-                        aria-hidden="true"
-                        className="text-white/40 shrink-0"
-                      />
-                      <span className="font-bold text-white truncate">
-                        Data Pendaftaran
-                      </span>
-                    </>
-                  ) : (
-                    <PortalLiveClock />
-                  )}
-                </nav>
               </div>
+
+              {/* Desktop Breadcrumb / Live Clock */}
+              <nav
+                aria-label="Lokasi dan waktu"
+                className="hidden lg:flex items-center gap-2 min-w-0 flex-1 text-[13px]"
+              >
+                {activeTab !== "dashboard" ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("dashboard")}
+                      className="font-semibold text-[#93C5FD] hover:text-white transition-colors truncate cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FACC15] rounded"
+                    >
+                      Portal Magang
+                    </button>
+                    <ChevronRight
+                      size={13}
+                      aria-hidden="true"
+                      className="text-white/40 shrink-0"
+                    />
+                    <span className="font-bold text-white truncate">
+                      {PORTAL_NAV_ITEMS.find((i) => i.id === activeTab)?.label}
+                    </span>
+                  </>
+                ) : (
+                  <PortalLiveClock />
+                )}
+              </nav>
+
+              {/* Mobile Compact Logout Button */}
+              <button
+                type="button"
+                onClick={() => setLogoutModalOpen(true)}
+                aria-label="Keluar dari portal"
+                className="lg:hidden h-8 px-2.5 rounded-lg bg-white/10 hover:bg-red-500/80 text-white inline-flex items-center gap-1.5 text-[11px] font-bold transition-colors cursor-pointer shrink-0"
+              >
+                <LogOut size={13} aria-hidden="true" />
+                <span>Keluar</span>
+              </button>
             </div>
 
             {/* Inverted concave corner fillet */}
@@ -741,7 +891,7 @@ export default function PortalMagangPage() {
 
           {/* Curved Workspace Canvas */}
           <div className="flex-1 min-w-0 bg-[#EEF2F7] text-[#0F172A] rounded-t-[18px] lg:rounded-t-none lg:rounded-tl-[24px] shadow-[inset_0_1px_0_rgba(255,255,255,0.75)]">
-            <main className="px-3 sm:px-6 lg:px-7 py-3.5 sm:py-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] max-w-[1360px] w-full mx-auto space-y-3.5 sm:space-y-5">
+            <main className="px-3 sm:px-6 lg:px-7 py-3.5 sm:py-5 pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-6 max-w-[1360px] w-full mx-auto space-y-3.5 sm:space-y-4">
               {loading ? (
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
                   <div className="h-[320px] rounded-2xl bg-white border border-[#DCE4F0] animate-pulse" />
@@ -806,230 +956,406 @@ export default function PortalMagangPage() {
                     </div>
                   )}
 
-                  {/* VIEW 1: DASHBOARD (Fokus 4 Dokumen Utama: NDA, DPMPT, Penilaian Kampus, Sertifikat) */}
-                  {activeTab === "dashboard" && (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-5 items-stretch">
-                      {/* Card 1: Dokumen NDA */}
-                      <SurfaceCard className="border-[#DCE4F0] shadow-[0_6px_22px_rgba(14,36,84,0.06)] overflow-hidden flex flex-col">
-                        <div className="px-3.5 sm:px-5 py-3 sm:py-4 border-b border-[#E2E8F0] bg-[#F8FAFC] flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                            <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#EEF3FA] text-[#0E2454] flex items-center justify-center shrink-0">
-                              <ShieldCheck size={16} aria-hidden="true" />
-                            </span>
-                            <div className="min-w-0">
-                              <h1 className="text-[13px] sm:text-sm font-extrabold text-[#0E2454] truncate">
-                                Surat Perjanjian NDA
+                  {/* VIEW 1: DASHBOARD (Ringkasan Status & Progres Kelengkapan) */}
+                  {activeTab === "dashboard" && (() => {
+                    const isGraded =
+                      Boolean(profile.penilaian_hasil_file) ||
+                      (profile.nilai_akhir !== null &&
+                        profile.nilai_akhir !== undefined);
+                    const isWaitingGrade =
+                      !isGraded && Boolean(profile.penilaian_kampus_file);
+
+                    const completedSteps = [
+                      Boolean(profile.nda_file),
+                      Boolean(profile.dpmpt_file),
+                      Boolean(profile.penilaian_kampus_file) || isGraded,
+                      certificateEligible,
+                    ].filter(Boolean).length;
+
+                    const summaryCards = [
+                      {
+                        key: "nda",
+                        title: "Surat Perjanjian NDA",
+                        subtitle: profile.nda_file
+                          ? "Salinan NDA bertanda tangan sudah tersimpan"
+                          : "Cetak dokumen NDA lalu unggah salinan bertanda tangan",
+                        done: Boolean(profile.nda_file),
+                        badge: profile.nda_file ? "Lengkap" : "Belum Unggah",
+                        badgeClass: profile.nda_file
+                          ? "bg-[#E7F6EE] text-[#006B37] border-[#BBF7D0]"
+                          : "bg-[#FEF3C7] text-[#92400E] border-[#FDE68A]",
+                        icon: ShieldCheck,
+                        iconClass: "bg-[#EEF3FA] text-[#0E2454]",
+                        targetTab: (profile.nda_file ? "unduh" : "unggah") as PortalTab,
+                        actionLabel: profile.nda_file
+                          ? "Cetak Ulang NDA"
+                          : "Kelola NDA",
+                      },
+                      {
+                        key: "dpmpt",
+                        title: "Dokumen DPMPT",
+                        subtitle: profile.dpmpt_file
+                          ? "Surat izin / rekomendasi DPMPT sudah tersimpan"
+                          : "Unggah surat izin atau rekomendasi magang dari DPMPT",
+                        done: Boolean(profile.dpmpt_file),
+                        badge: profile.dpmpt_file ? "Lengkap" : "Belum Unggah",
+                        badgeClass: profile.dpmpt_file
+                          ? "bg-[#E7F6EE] text-[#006B37] border-[#BBF7D0]"
+                          : "bg-[#FEF3C7] text-[#92400E] border-[#FDE68A]",
+                        icon: FileBadge2,
+                        iconClass: "bg-[#E0F2FE] text-[#0369A1]",
+                        targetTab: "unggah" as PortalTab,
+                        actionLabel: profile.dpmpt_file
+                          ? "Lihat / Ganti Berkas"
+                          : "Unggah DPMPT",
+                      },
+                      {
+                        key: "penilaian",
+                        title: "Penilaian Magang Kampus",
+                        subtitle: isGraded
+                          ? `Sudah dinilai${
+                              profile.nilai_akhir != null
+                                ? ` (Nilai: ${profile.nilai_akhir})`
+                                : ""
+                            } dan siap diunduh`
+                          : isWaitingGrade
+                          ? "Form kampus diterima, menunggu penilaian dari mentor"
+                          : "Unggah form penilaian dari kampus untuk diisi mentor",
+                        done: isGraded,
+                        badge: isGraded
+                          ? "Sudah Dinilai"
+                          : isWaitingGrade
+                          ? "Menunggu Mentor"
+                          : "Belum Unggah",
+                        badgeClass: isGraded
+                          ? "bg-[#E7F6EE] text-[#006B37] border-[#BBF7D0]"
+                          : isWaitingGrade
+                          ? "bg-[#E0F2FE] text-[#0369A1] border-[#BAE6FD]"
+                          : "bg-[#FEF3C7] text-[#92400E] border-[#FDE68A]",
+                        icon: ClipboardCheck,
+                        iconClass: "bg-[#FEF3C7] text-[#92400E]",
+                        targetTab: (isGraded ? "unduh" : "unggah") as PortalTab,
+                        actionLabel: isGraded
+                          ? "Unduh Hasil Nilai"
+                          : "Unggah Form Kampus",
+                      },
+                      {
+                        key: "sertifikat",
+                        title: "Sertifikat Selesai Magang",
+                        subtitle: certificateEligible
+                          ? "Masa magang selesai, sertifikat siap dicetak"
+                          : `Terbuka otomatis mulai ${formatDateId(
+                              profile.tgl_selesai
+                            )}`,
+                        done: certificateEligible,
+                        badge: certificateEligible ? "Siap Cetak" : "Terkunci",
+                        badgeClass: certificateEligible
+                          ? "bg-[#E7F6EE] text-[#006B37] border-[#BBF7D0]"
+                          : "bg-[#F1F5F9] text-[#475569] border-[#CBD5E1]",
+                        icon: Award,
+                        iconClass: "bg-[#E7F6EE] text-[#006B37]",
+                        targetTab: "unduh" as PortalTab,
+                        actionLabel: certificateEligible
+                          ? "Cetak Sertifikat"
+                          : "Lihat Status",
+                      },
+                    ];
+
+                    return (
+                      <div className="space-y-3.5 sm:space-y-4">
+                        {/* Ringkasan Identitas Peserta */}
+                        <SurfaceCard className="border-[#DCE4F0] shadow-[0_4px_18px_rgba(14,36,84,0.05)] p-4 sm:p-5">
+                          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                            <div className="space-y-1.5 min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span
+                                  className={`inline-flex items-center px-2.5 py-0.5 rounded-full border text-[11px] font-bold ${getStatusBadgeClass(
+                                    profile.status_magang
+                                  )}`}
+                                >
+                                  {profile.status_magang}
+                                </span>
+                                <span className="text-[11px] font-semibold text-[#526077]">
+                                  {formatCertificatePeriod(
+                                    profile.tgl_mulai,
+                                    profile.tgl_selesai
+                                  )}
+                                </span>
+                              </div>
+                              <h1 className="text-lg sm:text-xl font-extrabold text-[#0E2454] tracking-tight truncate">
+                                Halo, {profile.nama}
                               </h1>
-                              <p className="text-[10.5px] sm:text-[11px] text-[#526077] truncate">
-                                Perjanjian Larangan Pengungkapan & Kerahasiaan
+                              <p className="text-xs text-[#526077] flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                                <span className="font-semibold text-[#334155]">
+                                  {profile.nama_kampus}
+                                </span>
+                                <span aria-hidden="true">•</span>
+                                <span>
+                                  {profile.bidang?.name ||
+                                    "Diskominfo Provinsi Jawa Barat"}
+                                </span>
                               </p>
                             </div>
-                          </div>
-                          <span
-                            className={`inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full text-[10.5px] sm:text-[11px] font-bold border shrink-0 ${
-                              profile.nda_file
-                                ? "bg-[#E7F6EE] text-[#006B37] border-[#BBF7D0]"
-                                : "bg-[#FEF3C7] text-[#92400E] border-[#FDE68A]"
-                            }`}
-                          >
-                            {profile.nda_file ? (
-                              <CheckCircle2 size={11} aria-hidden="true" />
-                            ) : (
-                              <Clock size={11} aria-hidden="true" />
-                            )}
-                            <span>
-                              {profile.nda_file ? "Lengkap" : "Belum Unggah"}
-                            </span>
-                          </span>
-                        </div>
 
-                        <div className="p-3.5 sm:p-5 flex-1 flex flex-col justify-between gap-3.5 sm:gap-4">
-                          <div className="space-y-2 sm:space-y-2.5">
-                            <button
-                              type="button"
-                              onClick={handlePrintNda}
-                              className="w-full h-10 sm:h-11 px-3.5 sm:px-4 rounded-xl bg-[#0E2454] hover:bg-[#1B3B82] active:scale-[0.99] text-white text-xs font-bold shadow-[0_6px_16px_rgba(14,36,84,0.2)] inline-flex items-center justify-center gap-2 transition-all cursor-pointer"
-                            >
-                              <Printer
-                                size={15}
-                                aria-hidden="true"
-                                className="text-[#FACC15]"
-                              />
-                              <span>Cetak Dokumen NDA</span>
-                            </button>
-
-                            {profile.nda_file && (
-                              <a
-                                href={profile.nda_file}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="w-full h-9 sm:h-10 px-3.5 rounded-xl bg-[#E7F6EE] hover:bg-[#D1FAE5] border border-[#BBF7D0] text-[#006B37] text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors"
-                              >
-                                <FileCheck2 size={14} aria-hidden="true" />
-                                <span>Lihat PDF NDA Tersimpan</span>
-                                <ExternalLink size={12} aria-hidden="true" />
-                              </a>
-                            )}
-                          </div>
-
-                          <form
-                            onSubmit={handleUploadNda}
-                            className="pt-3 sm:pt-4 border-t border-[#E2E8F0] space-y-2"
-                          >
-                            <label
-                              htmlFor="portal-nda-upload"
-                              className="block text-[11px] sm:text-xs font-bold text-[#0E2454]"
-                            >
-                              Unggah Salinan NDA Bertanda Tangan (PDF, Maks 10MB)
-                            </label>
-                            <div className="flex flex-col sm:flex-row gap-2">
-                              <input
-                                id="portal-nda-upload"
-                                type="file"
-                                accept=".pdf,application/pdf"
-                                onChange={(e) =>
-                                  setNdaFile(e.target.files?.[0] || null)
-                                }
-                                className="flex-1 min-w-0 h-9 sm:h-10 text-[11px] sm:text-xs text-[#475569] file:mr-2 file:h-full file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-[#EEF3FA] file:text-[#0E2454] hover:file:bg-[#DCE4F0] cursor-pointer border border-[#DCE4F0] rounded-xl p-1 bg-[#F8FAFC]"
-                              />
+                            <div className="hidden lg:flex items-center gap-2 shrink-0">
                               <button
-                                type="submit"
-                                disabled={uploadingNda || !ndaFile}
-                                className="w-full sm:w-auto h-9 sm:h-10 px-4 rounded-xl bg-[#F8FAFC] hover:bg-[#EEF3FA] border border-[#DCE4F0] text-[#0E2454] disabled:opacity-50 disabled:cursor-not-allowed text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                                type="button"
+                                onClick={() => setActiveTab("unggah")}
+                                className="h-10 px-4 rounded-xl bg-[#0E2454] hover:bg-[#1B3B82] text-white text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
                               >
-                                <Upload size={13} aria-hidden="true" />
-                                <span>
-                                  {uploadingNda ? "Mengunggah..." : "Unggah"}
-                                </span>
+                                <Upload size={14} aria-hidden="true" />
+                                <span>Unggah Berkas</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setActiveTab("unduh")}
+                                className="h-10 px-4 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] text-[#0E2454] text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                              >
+                                <Download size={14} aria-hidden="true" />
+                                <span>Cetak & Unduh</span>
                               </button>
                             </div>
-                          </form>
-                        </div>
-                      </SurfaceCard>
-
-                      {/* Card 2: Dokumen DPMPT */}
-                      <SurfaceCard className="border-[#DCE4F0] shadow-[0_6px_22px_rgba(14,36,84,0.06)] overflow-hidden flex flex-col">
-                        <div className="px-3.5 sm:px-5 py-3 sm:py-4 border-b border-[#E2E8F0] bg-[#F8FAFC] flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                            <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#E0F2FE] text-[#0369A1] flex items-center justify-center shrink-0">
-                              <FileBadge2 size={16} aria-hidden="true" />
-                            </span>
-                            <div className="min-w-0">
-                              <h2 className="text-[13px] sm:text-sm font-extrabold text-[#0E2454] truncate">
-                                Dokumen DPMPT
-                              </h2>
-                              <p className="text-[10.5px] sm:text-[11px] text-[#526077] truncate">
-                                Surat Izin / Rekomendasi Magang DPMPT
-                              </p>
-                            </div>
-                          </div>
-                          <span
-                            className={`inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full text-[10.5px] sm:text-[11px] font-bold border shrink-0 ${
-                              profile.dpmpt_file
-                                ? "bg-[#E7F6EE] text-[#006B37] border-[#BBF7D0]"
-                                : "bg-[#FEF3C7] text-[#92400E] border-[#FDE68A]"
-                            }`}
-                          >
-                            {profile.dpmpt_file ? (
-                              <CheckCircle2 size={11} aria-hidden="true" />
-                            ) : (
-                              <Clock size={11} aria-hidden="true" />
-                            )}
-                            <span>
-                              {profile.dpmpt_file ? "Lengkap" : "Belum Unggah"}
-                            </span>
-                          </span>
-                        </div>
-
-                        <div className="p-3.5 sm:p-5 flex-1 flex flex-col justify-between gap-3.5 sm:gap-4">
-                          <div className="space-y-2 sm:space-y-2.5">
-                            {profile.dpmpt_file ? (
-                              <a
-                                href={profile.dpmpt_file}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="w-full h-9 sm:h-10 px-3.5 rounded-xl bg-[#E7F6EE] hover:bg-[#D1FAE5] border border-[#BBF7D0] text-[#006B37] text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors"
-                              >
-                                <FileCheck2 size={14} aria-hidden="true" />
-                                <span>Lihat Berkas DPMPT Tersimpan</span>
-                                <ExternalLink size={12} aria-hidden="true" />
-                              </a>
-                            ) : (
-                              <p className="text-[11px] sm:text-xs text-[#526077] bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-3 py-2.5 leading-relaxed">
-                                Unggah surat rekomendasi atau izin magang dari
-                                DPMPT sebagai kelengkapan administrasi peserta.
-                              </p>
-                            )}
                           </div>
 
-                          <form
-                            onSubmit={handleUploadDpmpt}
-                            className="pt-3 sm:pt-4 border-t border-[#E2E8F0] space-y-2"
-                          >
-                            <label
-                              htmlFor="portal-dpmpt-upload"
-                              className="block text-[11px] sm:text-xs font-bold text-[#0E2454]"
-                            >
-                              {profile.dpmpt_file
-                                ? "Ganti Berkas DPMPT (PDF/JPG/PNG, Maks 10MB)"
-                                : "Unggah Berkas DPMPT (PDF/JPG/PNG, Maks 10MB)"}
-                            </label>
-                            <div className="flex flex-col sm:flex-row gap-2">
-                              <input
-                                id="portal-dpmpt-upload"
-                                type="file"
-                                accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
-                                onChange={(e) =>
-                                  setDpmptFile(e.target.files?.[0] || null)
-                                }
-                                className="flex-1 min-w-0 h-9 sm:h-10 text-[11px] sm:text-xs text-[#475569] file:mr-2 file:h-full file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-[#EEF3FA] file:text-[#0E2454] hover:file:bg-[#DCE4F0] cursor-pointer border border-[#DCE4F0] rounded-xl p-1 bg-[#F8FAFC]"
-                              />
-                              <button
-                                type="submit"
-                                disabled={uploadingDpmpt || !dpmptFile}
-                                className="w-full sm:w-auto h-9 sm:h-10 px-4 rounded-xl bg-[#0E2454] hover:bg-[#1B3B82] text-white disabled:opacity-50 disabled:cursor-not-allowed text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0"
-                              >
-                                <Upload size={13} aria-hidden="true" />
-                                <span>
-                                  {uploadingDpmpt ? "Mengunggah..." : "Unggah"}
-                                </span>
-                              </button>
-                            </div>
-                          </form>
-                        </div>
-                      </SurfaceCard>
-
-                      {/* Card 3: Penilaian Magang Kampus */}
-                      <SurfaceCard className="border-[#DCE4F0] shadow-[0_6px_22px_rgba(14,36,84,0.06)] overflow-hidden flex flex-col">
-                        <div className="px-3.5 sm:px-5 py-3 sm:py-4 border-b border-[#E2E8F0] bg-[#F8FAFC] flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                            <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#FEF3C7] text-[#92400E] flex items-center justify-center shrink-0">
-                              <ClipboardCheck size={16} aria-hidden="true" />
+                          <div className="mt-3.5 sm:mt-4 pt-3.5 sm:pt-4 border-t border-[#E2E8F0] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                            <span className="font-semibold text-[#475569]">
+                              Progres Kelengkapan Portal Magang
                             </span>
-                            <div className="min-w-0">
-                              <h2 className="text-[13px] sm:text-sm font-extrabold text-[#0E2454] truncate">
-                                Penilaian Magang Kampus
-                              </h2>
-                              <p className="text-[10.5px] sm:text-[11px] text-[#526077] truncate">
-                                Unggah Form Kampus & Unduh Hasil Nilai Mentor
-                              </p>
+                            <div className="flex items-center gap-3 w-full sm:w-auto">
+                              <div className="flex-1 sm:flex-none sm:w-44 h-2 rounded-full bg-[#E2E8F0] overflow-hidden">
+                                <div
+                                  className="h-full rounded-full bg-[#007A42] transition-all duration-300"
+                                  style={{
+                                    width: `${(completedSteps / 4) * 100}%`,
+                                  }}
+                                />
+                              </div>
+                              <span className="font-extrabold text-[#0E2454] tabular-nums shrink-0">
+                                {completedSteps}/4
+                              </span>
                             </div>
                           </div>
-                          {(() => {
-                            const isGraded =
-                              Boolean(profile.penilaian_hasil_file) ||
-                              profile.nilai_akhir !== null &&
-                                profile.nilai_akhir !== undefined;
-                            const isWaiting =
-                              !isGraded && Boolean(profile.penilaian_kampus_file);
+                        </SurfaceCard>
+
+                        {/* 4 Kartu Status Ringkas */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-4">
+                          {summaryCards.map((card) => {
+                            const Icon = card.icon;
                             return (
+                              <button
+                                key={card.key}
+                                type="button"
+                                onClick={() => setActiveTab(card.targetTab)}
+                                className="text-left w-full rounded-2xl bg-white border border-[#DCE4F0] hover:border-[#1B3B82]/50 shadow-[0_4px_16px_rgba(14,36,84,0.05)] p-3.5 sm:p-4 flex flex-col justify-between gap-2 sm:gap-3.5 transition-colors cursor-pointer group"
+                              >
+                                <div className="flex items-center sm:items-start justify-between gap-2.5 sm:gap-3">
+                                  <div className="flex items-center sm:items-start gap-2.5 sm:gap-3 min-w-0">
+                                    <span
+                                      className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center shrink-0 ${card.iconClass}`}
+                                    >
+                                      <Icon size={16} aria-hidden="true" />
+                                    </span>
+                                    <div className="min-w-0">
+                                      <h2 className="text-[13px] sm:text-sm font-extrabold text-[#0E2454] truncate">
+                                        {card.title}
+                                      </h2>
+                                      <p className="hidden sm:block text-xs text-[#526077] mt-0.5 leading-relaxed">
+                                        {card.subtitle}
+                                      </p>
+                                    </div>
+                                  </div>
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    <span
+                                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] sm:text-[10.5px] font-bold border shrink-0 ${card.badgeClass}`}
+                                    >
+                                      {card.done ? (
+                                        <CheckCircle2
+                                          size={10}
+                                          aria-hidden="true"
+                                        />
+                                      ) : (
+                                        <Clock size={10} aria-hidden="true" />
+                                      )}
+                                      <span>{card.badge}</span>
+                                    </span>
+                                    <ChevronRight
+                                      size={14}
+                                      aria-hidden="true"
+                                      className="sm:hidden text-[#94A3B8] group-hover:text-[#0E2454]"
+                                    />
+                                  </div>
+                                </div>
+
+                                <div className="hidden sm:flex pt-2.5 border-t border-[#E2E8F0] justify-end">
+                                  <span className="text-xs font-bold text-[#1B3B82] group-hover:text-[#0E2454] inline-flex items-center gap-1">
+                                    <span>{card.actionLabel}</span>
+                                    <ChevronRight
+                                      size={14}
+                                      aria-hidden="true"
+                                    />
+                                  </span>
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })()}
+
+                  {/* VIEW 2: UNGGAH BERKAS (1 Baris 3 Kolom — Dropzone Rapi & Tombol Seragam) */}
+                  {activeTab === "unggah" && (
+                    <div className="space-y-3 sm:space-y-4">
+                      <div>
+                        <h1 className="text-sm sm:text-lg font-extrabold text-[#0E2454]">
+                          Unggah Berkas Magang
+                        </h1>
+                        <p className="hidden sm:block text-xs text-[#526077] mt-0.5">
+                          Pilih file di kotak unggah lalu klik tombol simpan pada masing-masing berkas.
+                        </p>
+                      </div>
+
+                      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-4 items-stretch">
+                        <PortalUploadCard
+                          id="portal-nda-upload"
+                          title="Salinan NDA"
+                          subtitle="NDA bertanda tangan"
+                          formatHint="PDF • Maksimal 10MB"
+                          accept=".pdf,application/pdf"
+                          icon={ShieldCheck}
+                          savedUrl={profile.nda_file}
+                          savedLabel="Lihat PDF NDA Tersimpan"
+                          file={ndaFile}
+                          uploading={uploadingNda}
+                          onSelectFile={setNdaFile}
+                          onSubmit={handleUploadNda}
+                          helperLink={{
+                            label: "Belum cetak NDA? Cetak dulu",
+                            onClick: () => setActiveTab("unduh"),
+                          }}
+                        />
+
+                        <PortalUploadCard
+                          id="portal-dpmpt-upload"
+                          title="Dokumen DPMPT"
+                          subtitle="Surat izin / rekomendasi magang"
+                          formatHint="PDF, JPG, PNG • Maksimal 10MB"
+                          accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                          icon={FileBadge2}
+                          savedUrl={profile.dpmpt_file}
+                          savedLabel="Lihat Berkas DPMPT Tersimpan"
+                          file={dpmptFile}
+                          uploading={uploadingDpmpt}
+                          onSelectFile={setDpmptFile}
+                          onSubmit={handleUploadDpmpt}
+                        />
+
+                        <PortalUploadCard
+                          id="portal-penilaian-upload"
+                          title="Form Penilaian Kampus"
+                          subtitle="Format penilaian dari kampus"
+                          formatHint="PDF, DOC, XLS, JPG • Maksimal 10MB"
+                          accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png"
+                          icon={ClipboardCheck}
+                          savedUrl={profile.penilaian_kampus_file}
+                          savedLabel="Lihat Form Kampus Tersimpan"
+                          file={penilaianKampusFile}
+                          uploading={uploadingPenilaian}
+                          onSelectFile={setPenilaianKampusFile}
+                          onSubmit={handleUploadPenilaianKampus}
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {/* VIEW 3: CETAK & UNDUH (1 Baris 3 Kolom — Warna Tombol Seragam #0E2454) */}
+                  {activeTab === "unduh" && (() => {
+                    const isGraded =
+                      Boolean(profile.penilaian_hasil_file) ||
+                      (profile.nilai_akhir !== null &&
+                        profile.nilai_akhir !== undefined);
+
+                    return (
+                      <div className="space-y-3 sm:space-y-4">
+                        <div>
+                          <h1 className="text-sm sm:text-lg font-extrabold text-[#0E2454]">
+                            Cetak & Unduh Dokumen
+                          </h1>
+                          <p className="hidden sm:block text-xs text-[#526077] mt-0.5">
+                            Cetak surat resmi NDA, unduh hasil penilaian mentor, dan cetak sertifikat selesai magang.
+                          </p>
+                        </div>
+
+                        <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-4 items-stretch">
+                          {/* Card 1: Cetak Dokumen NDA */}
+                          <SurfaceCard className="border-[#DCE4F0] shadow-[0_4px_18px_rgba(14,36,84,0.05)] overflow-hidden flex flex-col">
+                            <div className="px-4 py-3.5 border-b border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <span className="w-8 h-8 rounded-xl bg-[#EEF3FA] text-[#0E2454] flex items-center justify-center shrink-0">
+                                  <ShieldCheck size={16} aria-hidden="true" />
+                                </span>
+                                <div className="min-w-0">
+                                  <h2 className="text-[13px] font-extrabold text-[#0E2454] truncate">
+                                    Surat Perjanjian NDA
+                                  </h2>
+                                  <p className="text-[11px] text-[#526077] truncate">
+                                    Dokumen kerahasiaan magang
+                                  </p>
+                                </div>
+                              </div>
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-bold border bg-[#E7F6EE] text-[#006B37] border-[#BBF7D0] shrink-0">
+                                <CheckCircle2 size={11} aria-hidden="true" />
+                                <span>Siap</span>
+                              </span>
+                            </div>
+
+                            <div className="p-4 flex-1 flex flex-col justify-between gap-4">
+                              <div className="space-y-2.5">
+                                <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-xs text-[#475569] leading-relaxed">
+                                  Cetak surat NDA resmi, tandatangani, lalu unggah salinan PDF-nya melalui menu{" "}
+                                  <button
+                                    type="button"
+                                    onClick={() => setActiveTab("unggah")}
+                                    className="font-bold text-[#1B3B82] hover:underline cursor-pointer"
+                                  >
+                                    Unggah Berkas
+                                  </button>
+                                  .
+                                </div>
+                              </div>
+
+                              <button
+                                type="button"
+                                onClick={handlePrintNda}
+                                className="w-full h-10 px-4 rounded-xl bg-[#0E2454] hover:bg-[#1B3B82] active:scale-[0.99] text-white text-xs font-bold shadow-[0_4px_12px_rgba(14,36,84,0.18)] inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                              >
+                                <Printer size={14} aria-hidden="true" />
+                                <span>Cetak Dokumen NDA</span>
+                              </button>
+                            </div>
+                          </SurfaceCard>
+
+                          {/* Card 2: Hasil Penilaian Mentor */}
+                          <SurfaceCard className="border-[#DCE4F0] shadow-[0_4px_18px_rgba(14,36,84,0.05)] overflow-hidden flex flex-col">
+                            <div className="px-4 py-3.5 border-b border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <span className="w-8 h-8 rounded-xl bg-[#EEF3FA] text-[#0E2454] flex items-center justify-center shrink-0">
+                                  <ClipboardCheck size={16} aria-hidden="true" />
+                                </span>
+                                <div className="min-w-0">
+                                  <h2 className="text-[13px] font-extrabold text-[#0E2454] truncate">
+                                    Hasil Penilaian Mentor
+                                  </h2>
+                                  <p className="text-[11px] text-[#526077] truncate">
+                                    Nilai akhir & berkas evaluasi
+                                  </p>
+                                </div>
+                              </div>
                               <span
-                                className={`inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full text-[10.5px] sm:text-[11px] font-bold border shrink-0 ${
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-bold border shrink-0 ${
                                   isGraded
                                     ? "bg-[#E7F6EE] text-[#006B37] border-[#BBF7D0]"
-                                    : isWaiting
-                                    ? "bg-[#E0F2FE] text-[#0369A1] border-[#BAE6FD]"
-                                    : "bg-[#FEF3C7] text-[#92400E] border-[#FDE68A]"
+                                    : "bg-[#F1F5F9] text-[#475569] border-[#CBD5E1]"
                                 }`}
                               >
                                 {isGraded ? (
@@ -1037,213 +1363,155 @@ export default function PortalMagangPage() {
                                 ) : (
                                   <Clock size={11} aria-hidden="true" />
                                 )}
+                                <span>{isGraded ? "Tersedia" : "Menunggu"}</span>
+                              </span>
+                            </div>
+
+                            <div className="p-4 flex-1 flex flex-col justify-between gap-4">
+                              <div className="space-y-2.5">
+                                {isGraded ? (
+                                  <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-1.5 text-xs">
+                                    {profile.nilai_akhir !== null &&
+                                      profile.nilai_akhir !== undefined && (
+                                        <div className="flex items-center justify-between gap-2">
+                                          <span className="text-[#526077] font-medium">
+                                            Nilai Akhir
+                                          </span>
+                                          <span className="px-2 py-0.5 rounded-md bg-[#E7F6EE] text-[#006B37] font-extrabold tabular-nums">
+                                            {profile.nilai_akhir}
+                                          </span>
+                                        </div>
+                                      )}
+                                    {profile.dinilai_oleh && (
+                                      <p className="text-[11px] text-[#526077]">
+                                        Mentor: <strong className="text-[#0F172A]">{profile.dinilai_oleh}</strong>
+                                      </p>
+                                    )}
+                                    {profile.catatan_penilaian && (
+                                      <p className="text-[11px] text-[#475569] line-clamp-3 leading-relaxed">
+                                        {profile.catatan_penilaian}
+                                      </p>
+                                    )}
+                                  </div>
+                                ) : (
+                                  <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-xs text-[#475569] leading-relaxed">
+                                    {profile.penilaian_kampus_file
+                                      ? "Form kampus sudah diterima. Menunggu mentor mengisi nilai dan mengunggah hasilnya."
+                                      : "Unggah form penilaian dari kampus terlebih dahulu di menu Unggah Berkas."}
+                                  </div>
+                                )}
+                              </div>
+
+                              {profile.penilaian_hasil_file ? (
+                                <a
+                                  href={profile.penilaian_hasil_file}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="w-full h-10 px-4 rounded-xl bg-[#0E2454] hover:bg-[#1B3B82] text-white text-xs font-bold shadow-[0_4px_12px_rgba(14,36,84,0.18)] inline-flex items-center justify-center gap-2 transition-colors"
+                                >
+                                  <Download size={14} aria-hidden="true" />
+                                  <span>Unduh Hasil Penilaian</span>
+                                </a>
+                              ) : !profile.penilaian_kampus_file ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setActiveTab("unggah")}
+                                  className="w-full h-10 px-4 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] text-[#0E2454] text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                                >
+                                  <Upload size={14} aria-hidden="true" />
+                                  <span>Unggah Form Kampus</span>
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled
+                                  className="w-full h-10 px-4 rounded-xl bg-[#E2E8F0] text-[#64748B] text-xs font-bold inline-flex items-center justify-center gap-2 cursor-not-allowed"
+                                >
+                                  <Clock size={14} aria-hidden="true" />
+                                  <span>Menunggu Hasil Mentor</span>
+                                </button>
+                              )}
+                            </div>
+                          </SurfaceCard>
+
+                          {/* Card 3: Sertifikat Selesai Magang */}
+                          <SurfaceCard className="border-[#DCE4F0] shadow-[0_4px_18px_rgba(14,36,84,0.05)] overflow-hidden flex flex-col">
+                            <div className="px-4 py-3.5 border-b border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <span className="w-8 h-8 rounded-xl bg-[#EEF3FA] text-[#0E2454] flex items-center justify-center shrink-0">
+                                  <Award size={16} aria-hidden="true" />
+                                </span>
+                                <div className="min-w-0">
+                                  <h2 className="text-[13px] font-extrabold text-[#0E2454] truncate">
+                                    Sertifikat Magang
+                                  </h2>
+                                  <p className="text-[11px] text-[#526077] truncate">
+                                    Format A4 Landscape resmi
+                                  </p>
+                                </div>
+                              </div>
+                              <span
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-bold border shrink-0 ${
+                                  certificateEligible
+                                    ? "bg-[#E7F6EE] text-[#006B37] border-[#BBF7D0]"
+                                    : "bg-[#F1F5F9] text-[#475569] border-[#CBD5E1]"
+                                }`}
+                              >
+                                {certificateEligible ? (
+                                  <CheckCircle2 size={11} aria-hidden="true" />
+                                ) : (
+                                  <Lock size={11} aria-hidden="true" />
+                                )}
                                 <span>
-                                  {isGraded
-                                    ? "Sudah Dinilai"
-                                    : isWaiting
-                                    ? "Menunggu Mentor"
-                                    : "Belum Unggah"}
+                                  {certificateEligible ? "Siap" : "Terkunci"}
                                 </span>
                               </span>
-                            );
-                          })()}
-                        </div>
+                            </div>
 
-                        <div className="p-3.5 sm:p-5 flex-1 flex flex-col justify-between gap-3.5 sm:gap-4">
-                          <div className="space-y-2.5">
-                            {(profile.nilai_akhir !== null &&
-                              profile.nilai_akhir !== undefined) ||
-                            profile.penilaian_hasil_file ? (
-                              <div className="rounded-xl bg-[#E7F6EE] border border-[#BBF7D0] p-3 space-y-2">
-                                <div className="flex items-center justify-between gap-2 text-xs">
-                                  <span className="font-bold text-[#006B37]">
-                                    Hasil Penilaian Mentor
-                                  </span>
-                                  {profile.nilai_akhir !== null &&
-                                    profile.nilai_akhir !== undefined && (
-                                      <span className="px-2.5 py-0.5 rounded-lg bg-[#006B37] text-white font-extrabold tabular-nums text-xs">
-                                        Nilai: {profile.nilai_akhir}
-                                      </span>
+                            <div className="p-4 flex-1 flex flex-col justify-between gap-4">
+                              <div className="space-y-2">
+                                <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-xs space-y-1">
+                                  <p className="text-[10.5px] font-semibold uppercase tracking-wider text-[#64748B]">
+                                    Periode Magang
+                                  </p>
+                                  <p className="font-bold text-[#0E2454] tabular-nums">
+                                    {formatCertificatePeriod(
+                                      profile.tgl_mulai,
+                                      profile.tgl_selesai
                                     )}
+                                  </p>
                                 </div>
-                                {profile.catatan_penilaian && (
-                                  <p className="text-[11px] text-[#065F46] leading-relaxed">
-                                    {profile.catatan_penilaian}
+                                {!certificateEligible && (
+                                  <p className="text-[11px] text-[#92400E] bg-[#FEF3C7] border border-[#FDE68A] rounded-xl px-3 py-2 leading-relaxed font-medium">
+                                    Terbuka otomatis mulai{" "}
+                                    <strong>{formatDateId(profile.tgl_selesai)}</strong>.
                                   </p>
                                 )}
-                                {profile.dinilai_oleh && (
-                                  <p className="text-[10.5px] text-[#047857] font-medium">
-                                    Dinilai oleh {profile.dinilai_oleh}
-                                    {profile.dinilai_at
-                                      ? ` (${formatDateId(profile.dinilai_at)})`
-                                      : ""}
-                                  </p>
-                                )}
-                                {profile.penilaian_hasil_file && (
-                                  <a
-                                    href={profile.penilaian_hasil_file}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="w-full h-9 sm:h-10 px-3.5 rounded-xl bg-[#006B37] hover:bg-[#00552B] text-white text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors"
-                                  >
-                                    <Download size={14} aria-hidden="true" />
-                                    <span>Unduh File Penilaian dari Mentor</span>
-                                    <ExternalLink size={12} aria-hidden="true" />
-                                  </a>
-                                )}
                               </div>
-                            ) : profile.penilaian_kampus_file ? (
-                              <div className="rounded-xl bg-[#F0F9FF] border border-[#BAE6FD] px-3 py-2.5 text-[11px] sm:text-xs text-[#0369A1] font-medium leading-relaxed">
-                                Form penilaian kampus Anda sudah diterima.
-                                Menunggu mentor mengisi nilai dan mengunggah
-                                kembali berkas hasil penilaian.
-                              </div>
-                            ) : (
-                              <p className="text-[11px] sm:text-xs text-[#526077] bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-3 py-2.5 leading-relaxed">
-                                Unggah berkas form penilaian dari kampus Anda
-                                (PDF, Word, Excel, atau gambar) agar mentor
-                                dapat mengisi dan mengembalikan hasil nilainya.
-                              </p>
-                            )}
 
-                            {profile.penilaian_kampus_file && (
-                              <a
-                                href={profile.penilaian_kampus_file}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="w-full h-9 px-3.5 rounded-xl bg-[#EEF3FA] hover:bg-[#DCE4F0] text-[#0E2454] text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors"
-                              >
-                                <FileText size={14} aria-hidden="true" />
-                                <span>Lihat Form Kampus Terunggah</span>
-                                <ExternalLink size={12} aria-hidden="true" />
-                              </a>
-                            )}
-                          </div>
-
-                          <form
-                            onSubmit={handleUploadPenilaianKampus}
-                            className="pt-3 sm:pt-4 border-t border-[#E2E8F0] space-y-2"
-                          >
-                            <label
-                              htmlFor="portal-penilaian-upload"
-                              className="block text-[11px] sm:text-xs font-bold text-[#0E2454]"
-                            >
-                              {profile.penilaian_kampus_file
-                                ? "Ganti Form Penilaian Kampus (Maks 10MB)"
-                                : "Unggah Form Penilaian Kampus (Maks 10MB)"}
-                            </label>
-                            <div className="flex flex-col sm:flex-row gap-2">
-                              <input
-                                id="portal-penilaian-upload"
-                                type="file"
-                                accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png"
-                                onChange={(e) =>
-                                  setPenilaianKampusFile(
-                                    e.target.files?.[0] || null
-                                  )
-                                }
-                                className="flex-1 min-w-0 h-9 sm:h-10 text-[11px] sm:text-xs text-[#475569] file:mr-2 file:h-full file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-[#EEF3FA] file:text-[#0E2454] hover:file:bg-[#DCE4F0] cursor-pointer border border-[#DCE4F0] rounded-xl p-1 bg-[#F8FAFC]"
-                              />
                               <button
-                                type="submit"
-                                disabled={
-                                  uploadingPenilaian || !penilaianKampusFile
-                                }
-                                className="w-full sm:w-auto h-9 sm:h-10 px-4 rounded-xl bg-[#0E2454] hover:bg-[#1B3B82] text-white disabled:opacity-50 disabled:cursor-not-allowed text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                                type="button"
+                                onClick={handlePrintCertificate}
+                                disabled={!certificateEligible}
+                                className={`w-full h-10 px-4 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors ${
+                                  certificateEligible
+                                    ? "bg-[#0E2454] hover:bg-[#1B3B82] text-white shadow-[0_4px_12px_rgba(14,36,84,0.18)] cursor-pointer"
+                                    : "bg-[#E2E8F0] text-[#64748B] cursor-not-allowed"
+                                }`}
                               >
-                                <Upload size={13} aria-hidden="true" />
-                                <span>
-                                  {uploadingPenilaian
-                                    ? "Mengunggah..."
-                                    : "Unggah"}
-                                </span>
+                                {certificateEligible ? (
+                                  <Printer size={14} aria-hidden="true" />
+                                ) : (
+                                  <Lock size={14} aria-hidden="true" />
+                                )}
+                                <span>Cetak Sertifikat</span>
                               </button>
                             </div>
-                          </form>
+                          </SurfaceCard>
                         </div>
-                      </SurfaceCard>
-
-                      {/* Card 4: Sertifikat Surat Selesai Magang */}
-                      <SurfaceCard className="border-[#DCE4F0] shadow-[0_6px_22px_rgba(14,36,84,0.06)] overflow-hidden flex flex-col">
-                        <div className="px-3.5 sm:px-5 py-3 sm:py-4 border-b border-[#E2E8F0] bg-[#F8FAFC] flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                            <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#E7F6EE] text-[#006B37] flex items-center justify-center shrink-0">
-                              <Award size={16} aria-hidden="true" />
-                            </span>
-                            <div className="min-w-0">
-                              <h2 className="text-[13px] sm:text-sm font-extrabold text-[#0E2454] truncate">
-                                Sertifikat Selesai Magang
-                              </h2>
-                              <p className="text-[10.5px] sm:text-[11px] text-[#526077] truncate">
-                                Format Resmi A4 Landscape Diskominfo Jabar
-                              </p>
-                            </div>
-                          </div>
-                          <span
-                            className={`inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full text-[10.5px] sm:text-[11px] font-bold border shrink-0 ${
-                              certificateEligible
-                                ? "bg-[#E7F6EE] text-[#006B37] border-[#BBF7D0]"
-                                : "bg-[#F1F5F9] text-[#475569] border-[#CBD5E1]"
-                            }`}
-                          >
-                            {certificateEligible ? (
-                              <CheckCircle2 size={11} aria-hidden="true" />
-                            ) : (
-                              <Lock size={11} aria-hidden="true" />
-                            )}
-                            <span>
-                              {certificateEligible ? "Siap Cetak" : "Terkunci"}
-                            </span>
-                          </span>
-                        </div>
-
-                        <div className="p-3.5 sm:p-5 flex-1 flex flex-col justify-between gap-3.5 sm:gap-4">
-                          <div className="space-y-2.5 sm:space-y-3">
-                            <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-0.5 sm:gap-3 text-[11px] sm:text-xs">
-                              <span className="text-[#526077] font-medium shrink-0">
-                                Periode Kerja Praktek
-                              </span>
-                              <span className="font-bold text-[#0E2454] tabular-nums sm:text-right">
-                                {formatCertificatePeriod(
-                                  profile.tgl_mulai,
-                                  profile.tgl_selesai
-                                )}
-                              </span>
-                            </div>
-
-                            {!certificateEligible && (
-                              <p className="text-[11px] sm:text-xs text-[#92400E] bg-[#FEF3C7] border border-[#FDE68A] rounded-xl px-3 py-2 leading-relaxed font-medium">
-                                Tombol cetak sertifikat otomatis terbuka mulai
-                                tanggal selesai magang (
-                                <strong className="font-extrabold">
-                                  {formatDateId(profile.tgl_selesai)}
-                                </strong>
-                                ).
-                              </p>
-                            )}
-                          </div>
-
-                          <button
-                            type="button"
-                            onClick={handlePrintCertificate}
-                            disabled={!certificateEligible}
-                            className={`w-full h-10 sm:h-11 px-3.5 sm:px-4 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors ${
-                              certificateEligible
-                                ? "bg-[#006B37] hover:bg-[#00552B] text-white shadow-[0_6px_16px_rgba(0,107,55,0.22)] cursor-pointer"
-                                : "bg-[#E2E8F0] text-[#475569] cursor-not-allowed"
-                            }`}
-                          >
-                            {certificateEligible ? (
-                              <Printer size={15} aria-hidden="true" />
-                            ) : (
-                              <Lock size={14} aria-hidden="true" />
-                            )}
-                            <span>Cetak Sertifikat Selesai Magang</span>
-                          </button>
-                        </div>
-                      </SurfaceCard>
-                    </div>
-                  )}
+                      </div>
+                    );
+                  })()}
 
                   {/* VIEW 2: DATA PENDAFTARAN (Profil Lengkap, CV, & Ubah Kata Sandi) */}
                   {activeTab === "profil" && (
@@ -1520,6 +1788,44 @@ export default function PortalMagangPage() {
           </div>
         </div>
       </div>
+
+      {/* Mobile Bottom Navigation Bar */}
+      <nav
+        aria-label="Navigasi cepat portal magang"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#DCE4F0] pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(14,36,84,0.08)] print:hidden"
+      >
+        <div className="grid grid-cols-4 h-14">
+          {PORTAL_NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                aria-current={isActive ? "page" : undefined}
+                onClick={() => {
+                  setActiveTab(item.id);
+                  setDocNotice(null);
+                }}
+                className={`flex flex-col items-center justify-center gap-0.5 text-[10.5px] font-bold transition-colors cursor-pointer ${
+                  isActive
+                    ? "text-[#0E2454]"
+                    : "text-[#64748B] hover:text-[#0E2454]"
+                }`}
+              >
+                <span
+                  className={`w-8 h-6 rounded-full flex items-center justify-center transition-colors ${
+                    isActive ? "bg-[#EEF3FA] text-[#0E2454]" : ""
+                  }`}
+                >
+                  <Icon size={16} aria-hidden="true" />
+                </span>
+                <span className="truncate">{item.mobileLabel}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
 
       <LogoutConfirmModal
         isOpen={logoutModalOpen}
