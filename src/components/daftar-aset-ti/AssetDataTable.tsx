@@ -1,5 +1,6 @@
 "use client";
 
+import { TableRowsSkeleton } from "@/components/ui/Skeleton";
 import React from "react";
 import { Eye, Pencil, Trash2, Loader2, AlertCircle } from "lucide-react";
 import type { DaftarAsetTiItem } from "@/services/api";
@@ -100,14 +101,7 @@ export function AssetDataTable({
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
             {loading ? (
-              <tr>
-                <td colSpan={9} className="py-12 text-center text-slate-400">
-                  <div className="flex flex-col items-center justify-center gap-2">
-                    <Loader2 size={24} className="animate-spin text-emerald-600" />
-                    <span className="font-medium text-xs">Memuat data inventaris aset...</span>
-                  </div>
-                </td>
-              </tr>
+              <TableRowsSkeleton columns={9} rows={5} />
             ) : items.length === 0 ? (
               <tr>
                 <td colSpan={9} className="py-12 text-center text-slate-400">

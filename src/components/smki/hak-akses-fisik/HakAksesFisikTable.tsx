@@ -1,5 +1,6 @@
 "use client";
 
+import { TableRowsSkeleton } from "@/components/ui/Skeleton";
 import React from "react";
 import { Download, Eye, FileText, Loader2, Pencil, Trash2 } from "lucide-react";
 
@@ -39,12 +40,7 @@ export function HakAksesFisikTable({
         </thead>
         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
           {loading ? (
-            <tr>
-              <td colSpan={8} className="py-12 text-center text-slate-500">
-                <Loader2 size={24} className="animate-spin mx-auto text-emerald-600 mb-2" />
-                Memuat data formulir hak akses fisik...
-              </td>
-            </tr>
+            <TableRowsSkeleton columns={8} rows={5} />
           ) : items.length === 0 ? (
             <tr>
               <td colSpan={8} className="py-12 text-center text-slate-500">

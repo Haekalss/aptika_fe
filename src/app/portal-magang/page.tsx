@@ -35,6 +35,11 @@ import {
   TriColorBar,
 } from "@/components/atomic";
 import { LogoutConfirmModal } from "@/components/auth/LogoutConfirmModal";
+import {
+  CardGridSkeleton,
+  PortalMagangSkeleton,
+  Skeleton,
+} from "@/components/ui/Skeleton";
 import { useSessionIdentity } from "@/hooks/useSessionIdentity";
 import {
   getMyMagangPortalProfile,
@@ -730,19 +735,7 @@ export default function PortalMagangPage() {
   };
 
   if (!mounted || (!initialized && !profile)) {
-    return (
-      <div className="min-h-dvh w-full bg-[#0E2454] flex flex-col">
-        <TriColorBar />
-        <div className="flex-1 flex items-center justify-center p-6">
-          <div className="flex flex-col items-center gap-3 text-white">
-            <div className="w-8 h-8 border-4 border-[#FACC15] border-t-transparent rounded-full animate-spin" />
-            <p className="text-xs font-semibold text-[#CBD5E1]">
-              Memuat Portal Peserta Magang...
-            </p>
-          </div>
-        </div>
-      </div>
-    );
+    return <PortalMagangSkeleton />;
   }
 
   return (
@@ -893,9 +886,22 @@ export default function PortalMagangPage() {
           <div className="flex-1 min-w-0 bg-[#EEF2F7] text-[#0F172A] rounded-t-[18px] lg:rounded-t-none lg:rounded-tl-[24px] shadow-[inset_0_1px_0_rgba(255,255,255,0.75)]">
             <main className="px-3 sm:px-6 lg:px-7 py-3.5 sm:py-5 pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-6 max-w-[1360px] w-full mx-auto space-y-3.5 sm:space-y-4">
               {loading ? (
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-                  <div className="h-[320px] rounded-2xl bg-white border border-[#DCE4F0] animate-pulse" />
-                  <div className="h-[320px] rounded-2xl bg-white border border-[#DCE4F0] animate-pulse" />
+                <div className="space-y-4">
+                  <div className="rounded-2xl bg-white border border-[#DCE4F0] p-4 sm:p-5 space-y-3.5">
+                    <div className="flex items-center justify-between gap-4">
+                      <div className="space-y-2 flex-1">
+                        <Skeleton className="h-4 w-32 rounded-full" />
+                        <Skeleton className="h-6 w-52 rounded-lg" />
+                        <Skeleton className="h-3.5 w-64 max-w-full rounded-md" />
+                      </div>
+                      <div className="hidden lg:flex gap-2">
+                        <Skeleton className="h-10 w-32 rounded-xl" />
+                        <Skeleton className="h-10 w-32 rounded-xl" />
+                      </div>
+                    </div>
+                    <Skeleton className="h-2.5 w-full rounded-full" />
+                  </div>
+                  <CardGridSkeleton count={4} columns={2} cardHeight="h-28" />
                 </div>
               ) : error ? (
                 <SurfaceCard className="border-[#FECACA] bg-[#FEF2F2] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">

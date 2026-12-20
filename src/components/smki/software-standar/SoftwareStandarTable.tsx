@@ -1,5 +1,6 @@
 "use client";
 
+import { TableRowsSkeleton } from "@/components/ui/Skeleton";
 import React from "react";
 import {
   Plus, Pencil, Trash2, Key, Globe, Cpu, Loader2, AlertCircle, FileDown,
@@ -74,14 +75,7 @@ export function SoftwareStandarTable({
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
             {loading ? (
-              <tr>
-                <td colSpan={7} className="py-12 text-center text-slate-400">
-                  <div className="flex flex-col items-center justify-center gap-2">
-                    <Loader2 size={24} className="animate-spin text-emerald-600" />
-                    <span className="font-medium text-xs">Memuat data software standar...</span>
-                  </div>
-                </td>
-              </tr>
+              <TableRowsSkeleton columns={7} rows={5} />
             ) : items.length === 0 ? (
               <tr>
                 <td colSpan={7} className="py-12 text-center text-slate-400">

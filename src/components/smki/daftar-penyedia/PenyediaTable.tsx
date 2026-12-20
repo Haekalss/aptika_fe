@@ -1,5 +1,6 @@
 "use client";
 
+import { TableRowsSkeleton } from "@/components/ui/Skeleton";
 import React, { useEffect, useRef } from "react";
 import { AlertCircle, ChevronLeft, ChevronRight, Eye, Loader2, Pencil, Trash2 } from "lucide-react";
 
@@ -89,7 +90,7 @@ export function PenyediaTable({
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={9} className="px-4 py-12 text-center text-slate-400"><Loader2 size={22} className="animate-spin mx-auto mb-2" />Memuat data penyedia...</td></tr>
+              <TableRowsSkeleton columns={9} rows={5} />
             ) : items.length === 0 ? (
               <tr><td colSpan={9} className="px-4 py-12 text-center text-slate-400"><AlertCircle size={22} className="mx-auto mb-2" />Belum ada data penyedia yang tersedia.</td></tr>
             ) : (

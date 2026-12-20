@@ -3,6 +3,7 @@
 import { useEffect, useState, useRef } from "react";
 import { ModuleWorkspaceShell } from "@/components/layout/ModuleWorkspaceShell";
 import Avatar from "@/components/ui/Avatar";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { showToast } from "@/components/ui/Toast";
 import { getProfile, updateProfile, updatePassword } from "@/services/api";
 import { useTaskStore } from "@/store/useTaskStore";
@@ -298,9 +299,22 @@ export default function ProfilePage() {
             )}
 
             {loading ? (
-              <div className="flex flex-col items-center justify-center py-12 space-y-3">
-                <div className="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin" />
-                <span className="text-xs text-slate-500 font-medium">Memuat data profil...</span>
+              <div role="status" aria-label="Memuat data profil" className="space-y-5 py-2">
+                <div className="p-4 bg-slate-50/70 border border-slate-200/80 rounded-xl flex items-center gap-4">
+                  <Skeleton className="w-16 h-16 rounded-full shrink-0" />
+                  <div className="space-y-2 flex-1">
+                    <Skeleton className="h-4 w-36 rounded-md" />
+                    <Skeleton className="h-3 w-56 max-w-full rounded-md" />
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {Array.from({ length: 4 }).map((_, i) => (
+                    <div key={i} className="space-y-2">
+                      <Skeleton className="h-3 w-24 rounded" />
+                      <Skeleton className="h-10 w-full rounded-xl" />
+                    </div>
+                  ))}
+                </div>
               </div>
             ) : (
               <form onSubmit={handleSave} className="space-y-6">

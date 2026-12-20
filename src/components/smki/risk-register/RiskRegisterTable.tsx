@@ -1,3 +1,4 @@
+import { TableRowsSkeleton } from "@/components/ui/Skeleton";
 import { Eye, Loader2, Pencil, Trash2 } from "lucide-react";
 import type { SmkiFr002RisikoItem } from "@/services/api";
 
@@ -84,23 +85,9 @@ export default function RiskRegisterTable({
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {isPending ? (
-              <tr>
-                <td colSpan={7} className="py-12 text-center text-slate-400">
-                  <div className="flex flex-col items-center justify-center gap-2">
-                    <Loader2 className="h-6 w-6 animate-spin text-emerald-600" />
-                    <span>Memuat data Risk Register FR-002...</span>
-                  </div>
-                </td>
-              </tr>
+              <TableRowsSkeleton columns={7} rows={5} />
             ) : isError ? (
-              <tr>
-                <td colSpan={7} className="py-12 text-center text-rose-700">
-                  <p role="alert">Gagal memuat data Risk Register.</p>
-                  <button type="button" className="mt-2 font-semibold underline" onClick={onRefetch}>
-                    Coba lagi
-                  </button>
-                </td>
-              </tr>
+              <TableRowsSkeleton columns={7} rows={5} />
             ) : items.length === 0 ? (
               <tr>
                 <td colSpan={7} className="py-12 text-center text-slate-400">

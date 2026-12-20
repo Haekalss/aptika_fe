@@ -3,6 +3,7 @@
 import * as React from "react";
 import { AlertCircle, RefreshCw, Wifi, WifiOff } from "lucide-react";
 
+import { TableRowsSkeleton } from "@/components/ui/Skeleton";
 import type { AdminSession } from "../adminTypes";
 
 export interface SessionsTableProps {
@@ -81,13 +82,7 @@ export function SessionsTable({
             </thead>
             <tbody className="divide-y divide-[#F1F5F9] dark:divide-[#243A5E]">
               {loading ? (
-                Array.from({ length: 4 }).map((_, index) => (
-                  <tr key={index}>
-                    <td colSpan={5} className="px-5 py-3.5">
-                      <div className="h-5 animate-pulse rounded-lg bg-[#F1F5F9]" />
-                    </td>
-                  </tr>
-                ))
+                <TableRowsSkeleton columns={5} rows={5} />
               ) : sessions.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="px-5 py-14 text-center text-[#526077]">

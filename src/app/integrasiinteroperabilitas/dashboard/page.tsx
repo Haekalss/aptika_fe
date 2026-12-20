@@ -1,5 +1,6 @@
 "use client";
 
+import { TableRowsSkeleton } from "@/components/ui/Skeleton";
 import { notifyAlert } from "@/components/ui/Toast";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -198,7 +199,7 @@ export default function DashboardIntegrasi() {
               </thead>
               <tbody>
                 {loading ? (
-                  <tr><td colSpan={4} style={{ padding: "20px", textAlign: "center", color: "#94a3b8" }}>Memuat data...</td></tr>
+                  <TableRowsSkeleton columns={4} rows={5} />
                 ) : (
                   Array.from({ length: Math.max(layananAdm.length, layananPublik.length) || 1 }).map((_, i) => (
                     <tr key={i}>

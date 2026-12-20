@@ -2,6 +2,7 @@ import * as React from "react";
 import { Pencil, Trash2, UserCog } from "lucide-react";
 
 import Avatar from "@/components/ui/Avatar";
+import { TableRowsSkeleton } from "@/components/ui/Skeleton";
 import type { AdminUser } from "../adminTypes";
 
 export interface UsersTableProps {
@@ -42,13 +43,7 @@ export function UsersTable({
         </thead>
         <tbody className="divide-y divide-[#F1F5F9] dark:divide-[#243A5E]">
           {loading ? (
-            Array.from({ length: 5 }).map((_, index) => (
-              <tr key={index}>
-                <td colSpan={6} className="px-5 py-3.5">
-                  <div className="h-6 animate-pulse rounded-lg bg-[#F1F5F9]" />
-                </td>
-              </tr>
-            ))
+            <TableRowsSkeleton columns={6} rows={6} />
           ) : users.length === 0 ? (
             <tr>
               <td colSpan={6} className="px-5 py-14 text-center text-[#526077]">

@@ -1,5 +1,6 @@
 "use client";
 
+import { TableRowsSkeleton } from "@/components/ui/Skeleton";
 import React from "react";
 import { FileText, Eye, Trash2, Loader2 } from "lucide-react";
 import { SmkiNotulenData } from "@/services/api";
@@ -38,12 +39,7 @@ export function NotulenTable({
         </thead>
         <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
           {loading ? (
-            <tr>
-              <td colSpan={6} className="py-12 text-center text-slate-400">
-                <Loader2 size={24} className="animate-spin mx-auto mb-2 text-emerald-500" />
-                <span>Memuat data notulen...</span>
-              </td>
-            </tr>
+            <TableRowsSkeleton columns={6} rows={5} />
           ) : notulens.length === 0 ? (
             <tr>
               <td colSpan={6} className="py-12 text-center text-slate-400">
