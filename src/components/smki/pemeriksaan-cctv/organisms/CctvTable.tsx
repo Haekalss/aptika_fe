@@ -1,3 +1,4 @@
+import { TableRowsSkeleton } from "@/components/ui/Skeleton";
 import {
   Eye, Pencil, Trash2, FileDown, Loader2, AlertCircle, ChevronLeft, ChevronRight,
 } from "lucide-react";
@@ -50,7 +51,7 @@ export function CctvTable({
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={8} className="px-4 py-12 text-center text-slate-400"><Loader2 size={22} className="animate-spin mx-auto mb-2" />Memuat data pemeriksaan...</td></tr>
+              <TableRowsSkeleton columns={8} rows={5} />
             ) : items.length === 0 ? (
               <tr><td colSpan={8} className="px-4 py-12 text-center text-slate-400"><AlertCircle size={22} className="mx-auto mb-2" />{hasFilter ? "Data tidak ditemukan." : "Belum ada data pemeriksaan CCTV yang tersedia."}</td></tr>
             ) : (

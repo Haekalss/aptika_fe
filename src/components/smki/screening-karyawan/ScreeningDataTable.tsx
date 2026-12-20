@@ -1,3 +1,4 @@
+import { TableRowsSkeleton } from "@/components/ui/Skeleton";
 import React from "react";
 import { Eye, Pencil, Trash2, Loader2, AlertCircle, ChevronLeft, ChevronRight } from "lucide-react";
 import { ScreeningKaryawanItem } from "@/services/api";
@@ -57,12 +58,7 @@ export default function ScreeningDataTable({
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
             {loading ? (
-              <tr>
-                <td colSpan={8} className="py-12 text-center text-slate-400">
-                  <Loader2 size={24} className="animate-spin mx-auto mb-2 text-emerald-600" />
-                  <span>Memuat data screening karyawan...</span>
-                </td>
-              </tr>
+              <TableRowsSkeleton columns={8} rows={5} />
             ) : items.length === 0 ? (
               <tr>
                 <td colSpan={8} className="py-12 text-center text-slate-400">

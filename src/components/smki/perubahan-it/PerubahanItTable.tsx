@@ -1,5 +1,6 @@
 "use client";
 
+import { TableRowsSkeleton } from "@/components/ui/Skeleton";
 import React from "react";
 import {
   AlertCircle,
@@ -109,14 +110,7 @@ export function PerubahanItTable({
           </thead>
           <tbody>
             {loading && items.length === 0 ? (
-              <tr>
-                <td colSpan={7} className="py-14 text-center" role="status">
-                  <div className="flex flex-col items-center gap-2">
-                    <Loader2 size={24} className="animate-spin text-emerald-600" aria-hidden="true" />
-                    <span className="text-xs font-medium text-slate-600 dark:text-slate-400">Memuat data perubahan TI...</span>
-                  </div>
-                </td>
-              </tr>
+              <TableRowsSkeleton columns={7} rows={5} />
             ) : error ? (
               <tr>
                 <td colSpan={7} className="py-14 text-center" role="alert">

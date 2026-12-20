@@ -1,5 +1,6 @@
 "use client";
 
+import { TableRowsSkeleton } from "@/components/ui/Skeleton";
 import { notifyAlert } from "@/components/ui/Toast";
 import { useEffect, useRef, useState } from "react";
 import { Users, UserCheck, Eye, Pencil, Trash2, Plus, Printer, Upload, Download, FileText, Search, RotateCcw, GraduationCap, ClipboardList, ClipboardCheck, Award, MoreVertical, ChevronLeft, ChevronRight } from "lucide-react";
@@ -1333,9 +1334,7 @@ export default function MagangDashboard() {
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {loading ? (
-                  <tr>
-                    <td colSpan={6} className="text-center py-10 text-sm text-slate-500">Memuat data...</td>
-                  </tr>
+                  <TableRowsSkeleton columns={6} rows={5} />
                 ) : paginatedMagangs.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="text-center py-10 text-sm text-slate-500">

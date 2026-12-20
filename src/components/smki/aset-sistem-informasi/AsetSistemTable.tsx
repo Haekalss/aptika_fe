@@ -1,3 +1,4 @@
+import { TableRowsSkeleton } from "@/components/ui/Skeleton";
 import React from "react";
 import { Search, Filter, RefreshCcw, Plus, Loader2, FileText } from "lucide-react";
 
@@ -76,12 +77,7 @@ export default function AsetSistemTable({
           </thead>
           <tbody>
             {isLoading && (
-              <tr>
-                <td colSpan={7} className="p-12 text-center text-slate-500">
-                  <Loader2 className="w-8 h-8 animate-spin mx-auto mb-2 text-[#059669]" />
-                  Memuat data aset...
-                </td>
-              </tr>
+              <TableRowsSkeleton columns={7} rows={5} />
             )}
             {!isLoading && dataAset.length === 0 && (
               <tr>

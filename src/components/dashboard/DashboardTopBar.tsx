@@ -181,17 +181,21 @@ export function DashboardTopBar({
   fullName,
   roleLabel,
   avatarUrl,
-  isSuperAdmin = false,
-  selectedBidangId = "all",
-  bidangOptions = [],
-  matrixLoading = false,
-  onBidangChange,
   showRefresh = true,
   feedLoading = false,
   onRefresh,
   onOpenMobileRail,
   onOpenProfile,
 }: DashboardTopBarProps) {
+  const [isScrolled, setIsScrolled] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setIsScrolled(window.scrollY > 6);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
   return (
     <header className="sticky top-[3px] z-30 bg-[#0E2454] text-white print:hidden">
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-7 h-14 flex items-center justify-between gap-4">
@@ -241,10 +245,24 @@ export function DashboardTopBar({
         </div>
       </div>
 
-      {/* Inverted concave corner fillet so the curved #0E2454 L-frame stays clean even while scrolling */}
+      {/* Soft recessed canvas top-fade when scrolled: keeps #0E2454 L-frame 100% solid & connected while giving smooth depth to scrolling content */}
       <span
         aria-hidden="true"
-        className="pointer-events-none hidden lg:block absolute -bottom-6 left-0 w-6 h-6 bg-[#0E2454]"
+        className={`pointer-events-none absolute inset-x-0 -bottom-5 h-5 bg-gradient-to-b from-[#EEF2F7] via-[#EEF2F7]/75 to-transparent transition-opacity duration-200 ${
+          isScrolled ? "opacity-100" : "opacity-0"
+        }`}
+      />
+      <span
+        aria-hidden="true"
+        className={`pointer-events-none absolute inset-x-0 -bottom-2 h-2 bg-gradient-to-b from-[#0E2454]/12 to-transparent transition-opacity duration-200 ${
+          isScrolled ? "opacity-100" : "opacity-0"
+        }`}
+      />
+
+      {/* Inverted concave corner fillet — always solid #0E2454 so navbar & sidebar stay 1 unbroken L-frame */}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none hidden lg:block absolute -bottom-6 left-0 z-10 w-6 h-6 bg-[#0E2454]"
         style={{
           maskImage:
             "radial-gradient(circle 24px at 100% 100%, transparent 23.5px, black 24px)",

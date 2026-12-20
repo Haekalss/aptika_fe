@@ -10,16 +10,23 @@ import type {
   PerubahanItSubmission,
 } from './types';
 
-const inputCls = "block w-full rounded-md border border-[#E2E8F0] bg-[#EFF4FF] px-4 py-3 text-[13px] text-slate-800 placeholder:text-[#94a3b8] focus:border-[#153289] focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#153289]";
-const labelCls = "mb-2 block text-[11px] font-bold uppercase tracking-wider text-[#1e293b]";
+const inputCls = "block w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3.5 py-2.5 text-[13px] text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#1B3B82] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1B3B82]/20 transition-colors";
+const labelCls = "mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-[#334155]";
 const reqMark = <span className="ml-1 text-red-600">*</span>;
 
 const KRITERIA_RISIKO_OPTIONS = ['Malapetaka', 'Sangat Berat', 'Berat', 'Agak Berat', 'Tidak Berat'];
 
 const JENIS_PERMOHONAN_OPTIONS = [
-  'I. Permintaan Sub-Domain', 'II. Perbaikan Sistem', 'III. Pembuatan Akun Mail', 'Permintaan Sub-Domain',
-  'IV. Reset Password Mail', 'V. Penghapusan Akun Mail', 'VI. Akun Repository', 'VII. SSL',
-  'VIII. Deaktivasi Aplikasi', 'IX. Repointing', 'X. Replikasi Aplikasi', 'IV. Reset Password Mail'
+  'I. Permintaan Sub-Domain',
+  'II. Perbaikan Sistem',
+  'III. Pembuatan Akun Mail',
+  'IV. Reset Password Mail',
+  'V. Penghapusan Akun Mail',
+  'VI. Akun Repository',
+  'VII. SSL',
+  'VIII. Deaktivasi Aplikasi',
+  'IX. Repointing',
+  'X. Replikasi Aplikasi',
 ];
 
 interface OpdItem {

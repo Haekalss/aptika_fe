@@ -1,5 +1,6 @@
 "use client";
 
+import { TableRowsSkeleton } from "@/components/ui/Skeleton";
 import React from "react";
 import { AlertCircle, Eye, Printer, Pencil, Trash2, RefreshCw } from "lucide-react";
 import { SmkiFr042Rekomendasi } from "@/services/api";
@@ -51,7 +52,7 @@ export default function Fr042Table({
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
             {isLoading && (
-              <tr><td colSpan={8} className="py-12 text-center text-slate-400"><RefreshCw size={24} className="animate-spin text-violet-600 mx-auto mb-2" />Memuat data FR-042...</td></tr>
+              <TableRowsSkeleton columns={8} rows={5} />
             )}
             {!isLoading && items.length === 0 && (
               <tr><td colSpan={8} className="py-12 text-center text-slate-400"><AlertCircle size={32} className="text-amber-500 mx-auto mb-2" /><p className="font-bold text-sm">Data Tidak Ditemukan</p><button type="button" onClick={onResetFilter} className="mt-2 text-xs text-violet-600 hover:underline">Bersihkan Filter</button></td></tr>

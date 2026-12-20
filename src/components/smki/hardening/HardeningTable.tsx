@@ -1,5 +1,6 @@
 "use client";
 
+import { TableRowsSkeleton } from "@/components/ui/Skeleton";
 import React from "react";
 import {
   AlertCircle,
@@ -83,19 +84,7 @@ export default function HardeningTable({
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
             {isLoading ? (
-              <tr>
-                <td colSpan={7} className="py-12 text-center text-slate-400">
-                  <div className="flex flex-col items-center justify-center gap-2">
-                    <RefreshCw
-                      size={24}
-                      className="animate-spin text-emerald-600"
-                    />
-                    <span className="font-medium text-xs">
-                      Memuat data formulir hardening...
-                    </span>
-                  </div>
-                </td>
-              </tr>
+              <TableRowsSkeleton columns={7} rows={5} />
             ) : items.length === 0 ? (
               <tr>
                 <td colSpan={7} className="py-12 text-center text-slate-400">

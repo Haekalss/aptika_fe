@@ -1,5 +1,6 @@
 "use client";
 
+import { TableRowsSkeleton } from "@/components/ui/Skeleton";
 import { useEffect, useState } from "react";
 import {
   FileText, Eye, Edit, Trash2, Plus, Search, Filter, Download,
@@ -939,9 +940,7 @@ export default function NotaDinasPage() {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {loading ? (
-                <tr>
-                  <td colSpan={6} className="text-center py-10 text-xs text-slate-500 font-medium">Memuat data...</td>
-                </tr>
+                <TableRowsSkeleton columns={6} rows={5} />
               ) : items.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="text-center py-10 text-xs text-slate-500 font-medium">Tidak ada data Nota Dinas</td>

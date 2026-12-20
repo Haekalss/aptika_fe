@@ -1,5 +1,6 @@
 "use client";
 
+import { TableRowsSkeleton } from "@/components/ui/Skeleton";
 import React from "react";
 import {
   FileDown,
@@ -84,14 +85,7 @@ export function HakAksesTiTable({
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
             {loading ? (
-              <tr>
-                <td colSpan={8} className="py-14 text-center">
-                  <div className="flex flex-col items-center gap-2">
-                    <Loader2 size={24} className="animate-spin text-emerald-600" />
-                    <span className="text-xs font-medium text-slate-400">Memuat data formulir...</span>
-                  </div>
-                </td>
-              </tr>
+              <TableRowsSkeleton columns={8} rows={5} />
             ) : items.length === 0 ? (
               <tr>
                 <td colSpan={8} className="py-14 text-center">

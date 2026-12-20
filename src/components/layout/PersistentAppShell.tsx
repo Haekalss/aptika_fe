@@ -19,6 +19,7 @@ import { DashboardGlobalRail } from "@/components/dashboard/DashboardGlobalRail"
 import { LogoutConfirmModal } from "@/components/auth/LogoutConfirmModal";
 import { isPersistentWorkspaceRoute } from "@/components/dashboard/moduleNavConfig";
 import { PageTransition } from "@/components/ui/PageTransition";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { TriColorBar } from "@/components/atomic";
 
 interface PersistentShellContextValue {
@@ -121,9 +122,28 @@ export function PersistentAppShell({ children }: { children: React.ReactNode }) 
         <TriColorBar className="sticky top-0 z-50 print:hidden" />
 
         <div className="flex-1 min-h-0 w-full flex bg-[#0E2454]">
-          <Suspense fallback={null}>
+          <Suspense
+            fallback={
+              <aside className="hidden lg:flex w-[256px] p-4 flex-col justify-between bg-[#0E2454] shrink-0">
+                <div className="space-y-5">
+                  <Skeleton tone="navy" className="h-10 w-40 rounded-xl" />
+                  <div className="space-y-2">
+                    {Array.from({ length: 6 }).map((_, i) => (
+                      <Skeleton
+                        key={i}
+                        tone="navy"
+                        className="h-10 w-full rounded-xl"
+                      />
+                    ))}
+                  </div>
+                </div>
+                <Skeleton tone="navy" className="h-10 w-full rounded-xl" />
+              </aside>
+            }
+          >
             <DashboardGlobalRail
               cards={activeCards}
+              loading={!mounted || !initialized}
               isAdmin={isAdmin}
               isSuperAdmin={isSuperAdmin}
               mobileOpen={mobileRailOpen}

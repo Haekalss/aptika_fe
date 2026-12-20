@@ -210,6 +210,37 @@ body::-webkit-scrollbar-thumb:hover {
   animation: pageEnterFadeSlide 0.38s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
+@keyframes skeletonShimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    #e2e8f0 25%,
+    #f1f5f9 50%,
+    #e2e8f0 75%
+  );
+  background-size: 200% 100%;
+  animation: skeletonShimmer 1.6s ease-in-out infinite;
+}
+
+.dark .skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    #1e293b 25%,
+    #283548 50%,
+    #1e293b 75%
+  );
+  background-size: 200% 100%;
+  animation: skeletonShimmer 1.6s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .login-building-pan {
     animation: none;
@@ -218,6 +249,11 @@ body::-webkit-scrollbar-thumb:hover {
   }
   .page-enter-transition {
     animation: none;
+  }
+  .skeleton-shimmer,
+  .dark .skeleton-shimmer {
+    animation: none;
+    background-position: 0 0;
   }
 }
 

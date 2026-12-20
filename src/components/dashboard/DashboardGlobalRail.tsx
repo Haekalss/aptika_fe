@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { AptikaBrandMark, TriColorBar } from "@/components/atomic";
+import { Skeleton } from "@/components/ui/Skeleton";
 import type { DashboardCardItem } from "./dashboardFeedService";
 import {
   FOCUSED_MODULE_REGISTRY,
@@ -41,6 +42,7 @@ const MODULE_ICONS: Record<string, React.ElementType> = {
 
 interface DashboardGlobalRailProps {
   cards?: DashboardCardItem[];
+  loading?: boolean;
   isAdmin?: boolean;
   isSuperAdmin?: boolean;
   mobileOpen: boolean;
@@ -51,6 +53,7 @@ interface DashboardGlobalRailProps {
 
 export function DashboardGlobalRail({
   cards = [],
+  loading = false,
   isAdmin = false,
   isSuperAdmin = false,
   mobileOpen,
@@ -246,142 +249,170 @@ export function DashboardGlobalRail({
                 className="pointer-events-none absolute left-0 right-0 top-0 rounded-xl bg-white shadow-sm opacity-0 transition-[transform,height,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform"
               />
 
-              <ul className="relative z-10 space-y-1 pb-2">
-                {cards.map((card) => {
-                  const IconComponent = MODULE_ICONS[card.id] || FileText;
-                  const moduleConfig = FOCUSED_MODULE_REGISTRY.find(
-                    (m) => m.id === card.id
-                  );
-                  const isDirectActive =
-                    !moduleConfig && activeRootPillKey === card.id;
-                  const isParentRouteActive =
-                    Boolean(moduleConfig) && activeModuleId === card.id;
-
-                  return (
-                    <li key={card.id}>
-                      <button
-                        ref={setRootItemRef(card.id)}
-                        type="button"
-                        tabIndex={isFocused ? -1 : 0}
-                        aria-expanded={moduleConfig ? false : undefined}
-                        aria-current={isDirectActive ? "page" : undefined}
-                        onMouseEnter={() => router.prefetch(card.path)}
-                        onClick={() => handleModuleClick(card)}
-                        className={`w-full min-h-[42px] px-3.5 rounded-xl text-[13px] flex items-center justify-between gap-2 transition-colors duration-200 cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FACC15] ${
-                          isDirectActive
-                            ? "text-[#0E2454] font-bold"
-                            : isParentRouteActive
-                            ? "bg-[#1B3B82] border border-white/15 text-white font-extrabold shadow-sm hover:bg-[#234899]"
-                            : "text-[#E2E8F0] hover:bg-white/10 hover:text-white font-medium border border-transparent"
-                        }`}
+              {loading ? (
+                <ul
+                  role="status"
+                  aria-label="Memuat menu navigasi"
+                  className="relative z-10 space-y-2 pb-2"
+                >
+                  {["w-36", "w-40", "w-28", "w-32", "w-24", "w-36"].map(
+                    (widthClass, idx) => (
+                      <li
+                        key={idx}
+                        className="min-h-[42px] px-3.5 rounded-xl flex items-center gap-3"
                       >
-                        <span className="flex items-center gap-3 min-w-0">
-                          <IconComponent
-                            size={17}
-                            aria-hidden="true"
-                            className={`shrink-0 transition-colors duration-200 ${
-                              isDirectActive
-                                ? "text-[#1B3B82]"
-                                : isParentRouteActive
-                                ? "text-[#FACC15]"
-                                : "text-[#93C5FD]"
-                            }`}
-                          />
-                          <span className="truncate">{card.title}</span>
-                        </span>
-
-                        {moduleConfig && (
-                          <ChevronRight
-                            size={15}
-                            aria-hidden="true"
-                            className="shrink-0 text-[#93C5FD]/80"
-                          />
-                        )}
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-
-              {isAdmin && (
-                <div className="relative z-10 mt-3 pt-3 border-t border-white/10">
-                  <p className="px-3.5 mb-2 text-[10px] font-bold uppercase tracking-[0.12em] text-[#93C5FD]">
-                    Administrasi
-                  </p>
-                  <ul className="space-y-1 pb-2">
-                    <li>
-                      <button
-                        ref={setRootItemRef("admin-users")}
-                        type="button"
-                        tabIndex={isFocused ? -1 : 0}
-                        aria-current={
-                          activeRootPillKey === "admin-users"
-                            ? "page"
-                            : undefined
-                        }
-                        onMouseEnter={() => router.prefetch("/admin/users")}
-                        onClick={() => {
-                          setExpandedModuleId(null);
-                          go("/admin/users");
-                        }}
-                        className={`w-full min-h-[42px] px-3.5 rounded-xl text-[13px] flex items-center gap-3 transition-colors duration-200 cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FACC15] ${
-                          activeRootPillKey === "admin-users"
-                            ? "text-[#0E2454] font-bold"
-                            : "text-[#E2E8F0] hover:bg-white/10 hover:text-white font-medium"
-                        }`}
-                      >
-                        <Users
-                          size={17}
-                          aria-hidden="true"
-                          className={`shrink-0 transition-colors duration-200 ${
-                            activeRootPillKey === "admin-users"
-                              ? "text-[#1B3B82]"
-                              : "text-[#93C5FD]"
-                          }`}
+                        <Skeleton
+                          tone="navy"
+                          className="w-4 h-4 rounded-md shrink-0"
                         />
-                        <span className="truncate">Manajemen Pengguna</span>
-                      </button>
-                    </li>
-
-                    {isSuperAdmin && (
-                      <li>
-                        <button
-                          ref={setRootItemRef("admin-service-matrix")}
-                          type="button"
-                          tabIndex={isFocused ? -1 : 0}
-                          aria-current={
-                            activeRootPillKey === "admin-service-matrix"
-                              ? "page"
-                              : undefined
-                          }
-                          onMouseEnter={() =>
-                            router.prefetch("/admin/service-matrix")
-                          }
-                          onClick={() => {
-                            setExpandedModuleId(null);
-                            go("/admin/service-matrix");
-                          }}
-                          className={`w-full min-h-[42px] px-3.5 rounded-xl text-[13px] flex items-center gap-3 transition-colors duration-200 cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FACC15] ${
-                            activeRootPillKey === "admin-service-matrix"
-                              ? "text-[#0E2454] font-bold"
-                              : "text-[#E2E8F0] hover:bg-white/10 hover:text-white font-medium"
-                          }`}
-                        >
-                          <ToggleRight
-                            size={17}
-                            aria-hidden="true"
-                            className={`shrink-0 transition-colors duration-200 ${
-                              activeRootPillKey === "admin-service-matrix"
-                                ? "text-[#1B3B82]"
-                                : "text-[#93C5FD]"
-                            }`}
-                          />
-                          <span className="truncate">Matriks Layanan</span>
-                        </button>
+                        <Skeleton
+                          tone="navy"
+                          className={`h-3.5 rounded-md ${widthClass}`}
+                        />
                       </li>
-                    )}
+                    )
+                  )}
+                </ul>
+              ) : (
+                <>
+                  <ul className="relative z-10 space-y-1 pb-2">
+                    {cards.map((card) => {
+                      const IconComponent = MODULE_ICONS[card.id] || FileText;
+                      const moduleConfig = FOCUSED_MODULE_REGISTRY.find(
+                        (m) => m.id === card.id
+                      );
+                      const isDirectActive =
+                        !moduleConfig && activeRootPillKey === card.id;
+                      const isParentRouteActive =
+                        Boolean(moduleConfig) && activeModuleId === card.id;
+
+                      return (
+                        <li key={card.id}>
+                          <button
+                            ref={setRootItemRef(card.id)}
+                            type="button"
+                            tabIndex={isFocused ? -1 : 0}
+                            aria-expanded={moduleConfig ? false : undefined}
+                            aria-current={isDirectActive ? "page" : undefined}
+                            onMouseEnter={() => router.prefetch(card.path)}
+                            onClick={() => handleModuleClick(card)}
+                            className={`w-full min-h-[42px] px-3.5 rounded-xl text-[13px] flex items-center justify-between gap-2 transition-colors duration-200 cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FACC15] ${
+                              isDirectActive
+                                ? "text-[#0E2454] font-bold"
+                                : isParentRouteActive
+                                ? "bg-[#1B3B82] border border-white/15 text-white font-extrabold shadow-sm hover:bg-[#234899]"
+                                : "text-[#E2E8F0] hover:bg-white/10 hover:text-white font-medium border border-transparent"
+                            }`}
+                          >
+                            <span className="flex items-center gap-3 min-w-0">
+                              <IconComponent
+                                size={17}
+                                aria-hidden="true"
+                                className={`shrink-0 transition-colors duration-200 ${
+                                  isDirectActive
+                                    ? "text-[#1B3B82]"
+                                    : isParentRouteActive
+                                    ? "text-[#FACC15]"
+                                    : "text-[#93C5FD]"
+                                }`}
+                              />
+                              <span className="truncate">{card.title}</span>
+                            </span>
+
+                            {moduleConfig && (
+                              <ChevronRight
+                                size={15}
+                                aria-hidden="true"
+                                className="shrink-0 text-[#93C5FD]/80"
+                              />
+                            )}
+                          </button>
+                        </li>
+                      );
+                    })}
                   </ul>
-                </div>
+
+                  {isAdmin && (
+                    <div className="relative z-10 mt-3 pt-3 border-t border-white/10">
+                      <p className="px-3.5 mb-2 text-[10px] font-bold uppercase tracking-[0.12em] text-[#93C5FD]">
+                        Administrasi
+                      </p>
+                      <ul className="space-y-1 pb-2">
+                        <li>
+                          <button
+                            ref={setRootItemRef("admin-users")}
+                            type="button"
+                            tabIndex={isFocused ? -1 : 0}
+                            aria-current={
+                              activeRootPillKey === "admin-users"
+                                ? "page"
+                                : undefined
+                            }
+                            onMouseEnter={() => router.prefetch("/admin/users")}
+                            onClick={() => {
+                              setExpandedModuleId(null);
+                              go("/admin/users");
+                            }}
+                            className={`w-full min-h-[42px] px-3.5 rounded-xl text-[13px] flex items-center gap-3 transition-colors duration-200 cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FACC15] ${
+                              activeRootPillKey === "admin-users"
+                                ? "text-[#0E2454] font-bold"
+                                : "text-[#E2E8F0] hover:bg-white/10 hover:text-white font-medium"
+                            }`}
+                          >
+                            <Users
+                              size={17}
+                              aria-hidden="true"
+                              className={`shrink-0 transition-colors duration-200 ${
+                                activeRootPillKey === "admin-users"
+                                  ? "text-[#1B3B82]"
+                                  : "text-[#93C5FD]"
+                              }`}
+                            />
+                            <span className="truncate">Manajemen Pengguna</span>
+                          </button>
+                        </li>
+
+                        {isSuperAdmin && (
+                          <li>
+                            <button
+                              ref={setRootItemRef("admin-service-matrix")}
+                              type="button"
+                              tabIndex={isFocused ? -1 : 0}
+                              aria-current={
+                                activeRootPillKey === "admin-service-matrix"
+                                  ? "page"
+                                  : undefined
+                              }
+                              onMouseEnter={() =>
+                                router.prefetch("/admin/service-matrix")
+                              }
+                              onClick={() => {
+                                setExpandedModuleId(null);
+                                go("/admin/service-matrix");
+                              }}
+                              className={`w-full min-h-[42px] px-3.5 rounded-xl text-[13px] flex items-center gap-3 transition-colors duration-200 cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FACC15] ${
+                                activeRootPillKey === "admin-service-matrix"
+                                  ? "text-[#0E2454] font-bold"
+                                  : "text-[#E2E8F0] hover:bg-white/10 hover:text-white font-medium"
+                              }`}
+                            >
+                              <ToggleRight
+                                size={17}
+                                aria-hidden="true"
+                                className={`shrink-0 transition-colors duration-200 ${
+                                  activeRootPillKey === "admin-service-matrix"
+                                    ? "text-[#1B3B82]"
+                                    : "text-[#93C5FD]"
+                                }`}
+                              />
+                              <span className="truncate">Matriks Layanan</span>
+                            </button>
+                          </li>
+                        )}
+                      </ul>
+                    </div>
+                  )}
+                </>
               )}
             </div>
 

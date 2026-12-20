@@ -1,93 +1,159 @@
-'use client';
+"use client";
 
-import React, { useState, useEffect, useCallback } from 'react';
-import { FormPerubahanIT, StatusType } from './types';
-import DetailView from './DetailView';
-import { getPerubahanItList, getPerubahanItById } from '@/services/api';
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  CheckCircle2,
+  Clock,
+  Eye,
+  FileText,
+  RefreshCw,
+  Search,
+} from "lucide-react";
+import { SurfaceCard } from "@/components/atomic";
+import { TableRowsSkeleton } from "@/components/ui/Skeleton";
+import { FormPerubahanIT, StatusType } from "./types";
+import DetailView from "./DetailView";
+import { getPerubahanItById, getPerubahanItList } from "@/services/api";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://aptika-be.wasmer.dev/api';
+const API_URL =
+  process.env.NEXT_PUBLIC_API_URL || "https://aptika-be.wasmer.dev/api";
 
 function inferStatus(r: FormPerubahanIT): StatusType {
   if (r.status) {
-    if (r.status.toLowerCase() === 'disetujui') return 'Disetujui';
-    if (r.status.toLowerCase() === 'ditolak') return 'Ditolak';
-    if (r.status.toLowerCase() === 'selesai') return 'Selesai';
-    if (r.status.toLowerCase() === 'pengerjaan') return 'Pengerjaan';
-    return 'Menunggu';
+    const s = r.status.toLowerCase();
+    if (s === "disetujui") return "Disetujui";
+    if (s === "ditolak") return "Ditolak";
+    if (s === "selesai") return "Selesai";
+    if (s === "pengerjaan") return "Pengerjaan";
+    return "Menunggu";
   }
   const jp = r.jenis_permohonan ?? [];
-  if (jp.some((j) => j.includes('Deaktivasi') || j.includes('Tolak'))) return 'Ditolak';
-  return 'Menunggu';
+  if (jp.some((j) => j.includes("Deaktivasi") || j.includes("Tolak"))) {
+    return "Ditolak";
+  }
+  return "Menunggu";
 }
 
 function fmtDate(d?: string): string {
-  if (!d) return '-';
+  if (!d) return "-";
   const dt = new Date(d);
   if (isNaN(dt.getTime())) return d;
-  return dt.toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
+  return dt.toLocaleDateString("id-ID", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
 }
+
+const STATUS_BADGE: Record<StatusType, { cls: string; dot: string }> = {
+  Menunggu: {
+    cls: "bg-[#FEF3C7] text-[#92400E] border-[#FDE68A]",
+    dot: "bg-[#D97706]",
+  },
+  Disetujui: {
+    cls: "bg-[#E7F6EE] text-[#006B37] border-[#BBF7D0]",
+    dot: "bg-[#007A42]",
+  },
+  Pengerjaan: {
+    cls: "bg-[#EEF3FA] text-[#1B3B82] border-[#CBD5E1]",
+    dot: "bg-[#1B3B82]",
+  },
+  Selesai: {
+    cls: "bg-[#E7F6EE] text-[#006B37] border-[#BBF7D0]",
+    dot: "bg-[#007A42]",
+  },
+  Ditolak: {
+    cls: "bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]",
+    dot: "bg-[#DC2626]",
+  },
+};
 
 export default function AdminPermohonanPage() {
   const [data, setData] = useState<FormPerubahanIT[]>([]);
-  const [filtered, setFiltered] = useState<FormPerubahanIT[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<string>("all");
 
-  const [currentView, setCurrentView] = useState<'list' | 'detail' | 'preview'>('list');
-  const [selectedData, setSelectedData] = useState<FormPerubahanIT | null>(null);
-  const [detailLoading, setDetailLoading] = useState(false);
+  const [currentView, setCurrentView] = useState<"list" | "detail" | "preview">(
+    "list"
+  );
+  const [selectedData, setSelectedData] = useState<FormPerubahanIT | null>(
+    null
+  );
+  const [loadingDetailId, setLoadingDetailId] = useState<number | null>(null);
 
-  const loadData = useCallback(async () => {
+  const [refreshTick, setRefreshTick] = useState(0);
+
+  const loadData = useCallback(() => {
     setLoading(true);
     setError(null);
-    try {
-      const data = await getPerubahanItList();
-      const rows: FormPerubahanIT[] = Array.isArray(data) ? data : data.data ?? [];
-      setData(rows);
-    } catch (e) {
-      setError('Tidak dapat terhubung ke API Laravel.');
-      setData([]);
-    } finally {
-      setLoading(false);
-    }
+    setRefreshTick((t) => t + 1);
   }, []);
 
-  useEffect(() => { loadData(); }, [loadData]);
-
   useEffect(() => {
-    const q = search.toLowerCase();
-    setFiltered(
-      data.filter((r) => {
-        const opd = (r.nama_perangkat_daerah ?? '').toLowerCase();
-        const app = (r.nama_aplikasi ?? '').toLowerCase();
-        const rfc = (r.no_rfc ?? '').toLowerCase();
-        const name = (r.pemohon ?? '').toLowerCase();
-        return !q || [opd, app, rfc, name].some((v) => v.includes(q));
+    let active = true;
+    getPerubahanItList()
+      .then((res) => {
+        if (!active) return;
+        const rows: FormPerubahanIT[] = Array.isArray(res)
+          ? res
+          : res?.data ?? [];
+        setData([...rows].sort((a, b) => (b.id || 0) - (a.id || 0)));
       })
-    );
-  }, [data, search]);
+      .catch(() => {
+        if (!active) return;
+        setError("Tidak dapat terhubung ke server API.");
+        setData([]);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
 
-  // ============================================================
-  // FIX: Fetch detail lengkap dari BE saat klik tombol Detail
-  // Endpoint GET /form-perubahan-it/{id} mengembalikan tanda_tangan_url
-  // dan dokumen_pendukung_url yang tidak ada di endpoint list
-  // ============================================================
+    return () => {
+      active = false;
+    };
+  }, [refreshTick]);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return data.filter((r) => {
+      const status = inferStatus(r);
+      if (statusFilter !== "all" && status !== statusFilter) return false;
+      if (!q) return true;
+      const opd = (r.nama_perangkat_daerah ?? r.unit_kerja ?? "").toLowerCase();
+      const app = (r.nama_aplikasi ?? "").toLowerCase();
+      const rfc = (r.no_rfc ?? "").toLowerCase();
+      const name = (r.pemohon ?? "").toLowerCase();
+      const email = (r.email_dinas ?? "").toLowerCase();
+      return [opd, app, rfc, name, email].some((v) => v.includes(q));
+    });
+  }, [data, search, statusFilter]);
+
+  const totalCount = data.length;
+  const activeCount = data.filter((r) => {
+    const s = inferStatus(r);
+    return s === "Menunggu" || s === "Pengerjaan";
+  }).length;
+  const completedCount = data.filter((r) => {
+    const s = inferStatus(r);
+    return s === "Disetujui" || s === "Selesai";
+  }).length;
+
   const handleOpenDetail = async (row: FormPerubahanIT) => {
-    setDetailLoading(true);
+    setLoadingDetailId(row.id);
     try {
       const detail = await getPerubahanItById(row.id);
       setSelectedData(detail);
     } catch {
-      // Fallback: pakai data dari list jika fetch detail gagal
       setSelectedData(row);
     } finally {
-      setDetailLoading(false);
-      setCurrentView('detail');
+      setLoadingDetailId(null);
+      setCurrentView("detail");
     }
   };
 
-  if ((currentView === 'detail' || currentView === 'preview') && selectedData) {
+  if ((currentView === "detail" || currentView === "preview") && selectedData) {
     return (
       <DetailView
         data={selectedData}
@@ -95,7 +161,7 @@ export default function AdminPermohonanPage() {
         setViewMode={setCurrentView}
         apiUrl={API_URL}
         onBack={() => {
-          setCurrentView('list');
+          setCurrentView("list");
           setSelectedData(null);
           loadData();
         }}
@@ -104,170 +170,206 @@ export default function AdminPermohonanPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] pb-12">
-      {/* Header Utama */}
-      <div className="px-8 py-6 mb-8 bg-white border-b border-slate-200">
-        <h1 className="text-[22px] font-bold text-slate-800">Permintaan Perubahan TI</h1>
-        <div className="flex items-center gap-2 mt-1 text-[13px] text-slate-500">
-          <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg>
-          Data Rekapitulasi Tahun 2026
-        </div>
+    <div className="space-y-5 font-sans">
+      {/* 3 Compact KPI Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <SurfaceCard className="border-[#DCE4F0] shadow-[0_4px_16px_rgba(14,36,84,0.05)] p-4 sm:p-5 flex items-center justify-between gap-3">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#526077]">
+              Total Permintaan
+            </p>
+            <p className="text-2xl font-extrabold text-[#0E2454] mt-1 tabular-nums">
+              {totalCount}
+            </p>
+          </div>
+          <span className="w-10 h-10 rounded-xl bg-[#EEF3FA] text-[#0E2454] flex items-center justify-center shrink-0">
+            <FileText size={18} aria-hidden="true" />
+          </span>
+        </SurfaceCard>
+
+        <SurfaceCard className="border-[#DCE4F0] shadow-[0_4px_16px_rgba(14,36,84,0.05)] p-4 sm:p-5 flex items-center justify-between gap-3">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#526077]">
+              Menunggu / Proses
+            </p>
+            <p className="text-2xl font-extrabold text-[#92400E] mt-1 tabular-nums">
+              {activeCount}
+            </p>
+          </div>
+          <span className="w-10 h-10 rounded-xl bg-[#FEF3C7] text-[#92400E] flex items-center justify-center shrink-0">
+            <Clock size={18} aria-hidden="true" />
+          </span>
+        </SurfaceCard>
+
+        <SurfaceCard className="border-[#DCE4F0] shadow-[0_4px_16px_rgba(14,36,84,0.05)] p-4 sm:p-5 flex items-center justify-between gap-3">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#526077]">
+              Disetujui & Selesai
+            </p>
+            <p className="text-2xl font-extrabold text-[#006B37] mt-1 tabular-nums">
+              {completedCount}
+            </p>
+          </div>
+          <span className="w-10 h-10 rounded-xl bg-[#E7F6EE] text-[#006B37] flex items-center justify-center shrink-0">
+            <CheckCircle2 size={18} aria-hidden="true" />
+          </span>
+        </SurfaceCard>
       </div>
 
-      <div className="px-8 mx-auto max-w-7xl">
-
-        {/* STAT CARDS INDIKATOR */}
-        <div className="grid grid-cols-1 gap-6 mb-8 md:grid-cols-3">
-          <div className="flex items-center gap-4 p-5 bg-white border shadow-sm rounded-xl border-slate-200">
-            <div className="w-12 h-12 rounded-lg bg-[#EFF4FF] flex items-center justify-center text-[#113289]">
-              <svg viewBox="0 0 24 24" className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
-            </div>
-            <div>
-              <p className="text-[12px] font-semibold text-slate-500 mb-0.5">Total Permintaan Masuk 2026</p>
-              <div className="flex items-baseline gap-1.5">
-                <span className="text-2xl font-bold text-slate-800">{filtered.length}</span>
-                <span className="text-[13px] font-medium text-slate-500">permintaan</span>
-              </div>
-            </div>
+      {/* Main Table Card */}
+      <SurfaceCard className="border-[#DCE4F0] shadow-[0_6px_22px_rgba(14,36,84,0.06)] overflow-hidden">
+        <div className="px-4 sm:px-5 py-4 border-b border-[#E2E8F0] bg-[#F8FAFC] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-extrabold text-[#0E2454]">
+              Daftar Rekapitulasi Permintaan
+            </h2>
+            <p className="text-[11.5px] text-[#526077] mt-0.5">
+              Menampilkan {filtered.length} dari {data.length} permohonan
+            </p>
           </div>
 
-          <div className="flex items-center gap-4 p-5 bg-white border shadow-sm rounded-xl border-slate-200">
-            <div className="w-12 h-12 rounded-lg bg-[#EFF4FF] flex items-center justify-center text-[#113289]">
-              <svg viewBox="0 0 24 24" className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+            <div className="relative sm:w-64">
+              <Search
+                size={14}
+                aria-hidden="true"
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-[#64748B]"
+              />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Cari RFC, OPD, atau pemohon..."
+                className="w-full h-9 pl-9 pr-3 rounded-xl bg-white border border-[#CBD5E1] text-xs text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#1B3B82] transition-colors"
+              />
             </div>
-            <div>
-              <p className="text-[12px] font-semibold text-slate-500 mb-0.5">Sudah Diekspor</p>
-              <div className="flex items-baseline gap-1.5">
-                <span className="text-2xl font-bold text-slate-800">{filtered.filter(x => inferStatus(x) === 'Disetujui' || inferStatus(x) === 'Selesai').length}</span>
-                <span className="text-[13px] font-medium text-slate-500">permintaan</span>
-              </div>
-            </div>
-          </div>
 
-          <div className="bg-[#113289] p-5 rounded-xl border border-[#113289] shadow-sm text-white flex flex-col justify-center">
-            <p className="text-[12px] font-medium opacity-80 mb-1">Target Penyelesaian</p>
-            <p className="mb-2 text-3xl font-bold tracking-tight">94.2%</p>
-            <div className="w-full bg-blue-900/50 rounded-full h-1.5">
-              <div className="bg-[#FDE047] h-1.5 rounded-full" style={{ width: '94.2%' }}></div>
-            </div>
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              aria-label="Filter status permohonan"
+              className="h-9 px-3 rounded-xl bg-white border border-[#CBD5E1] text-xs font-semibold text-[#334155] focus:outline-none focus:ring-2 focus:ring-[#1B3B82] cursor-pointer"
+            >
+              <option value="all">Semua Status</option>
+              <option value="Menunggu">Menunggu</option>
+              <option value="Disetujui">Disetujui</option>
+              <option value="Pengerjaan">Pengerjaan</option>
+              <option value="Selesai">Selesai</option>
+              <option value="Ditolak">Ditolak</option>
+            </select>
+
+            <button
+              type="button"
+              onClick={loadData}
+              disabled={loading}
+              aria-label="Muat ulang data"
+              title="Muat ulang data"
+              className="h-9 w-9 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] text-[#0E2454] inline-flex items-center justify-center transition-colors cursor-pointer shrink-0 disabled:opacity-60"
+            >
+              <RefreshCw
+                size={14}
+                aria-hidden="true"
+                className={loading ? "animate-spin" : ""}
+              />
+            </button>
           </div>
         </div>
 
-        {/* SEARCH FILTER */}
-        <div className="flex justify-end gap-3 mb-6">
-          <div className="relative w-80">
-            <div className="absolute inset-y-0 left-0 flex items-center pl-3 text-blue-200 pointer-events-none">
-              <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
-            </div>
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari RFC, Perangkat Daerah, Pemohon..."
-              className="w-full bg-[#113289] text-white placeholder:text-blue-200 text-[13px] pl-10 pr-4 py-2.5 rounded-lg border-none focus:ring-2 focus:ring-[#FDE047] outline-none"
-            />
+        {error && (
+          <div className="mx-5 mt-4 rounded-xl bg-[#FEF2F2] border border-[#FECACA] px-4 py-2.5 text-xs font-semibold text-[#B91C1C]">
+            {error}
           </div>
-        </div>
+        )}
 
-        {/* TABEL REKAPITULASI DATA */}
-        <div className="overflow-hidden bg-white border shadow-sm border-slate-200 rounded-xl">
-          <div className="flex items-center justify-between px-6 py-5 bg-white border-b border-slate-100">
-            <h2 className="text-[15px] font-bold text-slate-800">Daftar Rekapitulasi Permintaan Perubahan TI</h2>
-            {error && <span className="px-3 py-1 text-xs font-semibold text-red-500 border border-red-100 rounded bg-red-50">{error}</span>}
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="text-[11px] font-bold tracking-wider text-slate-400 uppercase border-b border-slate-100 bg-slate-50/50">
-                  <th className="px-6 py-4">NO</th>
-                  <th className="px-6 py-4">NO RFC</th>
-                  <th className="px-6 py-4 whitespace-nowrap">TANGGAL PERMOHONAN</th>
-                  <th className="px-6 py-4">NAMA PEMOHON</th>
-                  <th className="px-6 py-4">UNIT KERJA / OPD</th>
-                  <th className="px-6 py-4">EMAIL DINAS</th>
-                  <th className="px-6 py-4 text-center">STATUS</th>
-                  <th className="px-6 py-4 text-center">DETAIL</th>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="bg-[#f1f5fb] border-b border-[#E2E8F0] text-[11px] font-bold uppercase tracking-wide text-[#526077]">
+                <th className="px-4 py-3 w-12 text-center">No</th>
+                <th className="px-4 py-3">No RFC</th>
+                <th className="px-4 py-3 whitespace-nowrap">Tanggal</th>
+                <th className="px-4 py-3">Pemohon</th>
+                <th className="px-4 py-3">Unit Kerja / OPD</th>
+                <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3 text-right w-28">Aksi</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#F1F5F9] text-xs text-[#334155]">
+              {loading ? (
+                <TableRowsSkeleton columns={7} rows={6} />
+              ) : filtered.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={7}
+                    className="py-12 text-center text-xs text-[#64748B]"
+                  >
+                    Tidak ada data permohonan yang sesuai.
+                  </td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-[13px] text-slate-600">
-                {loading ? (
-                  <tr><td colSpan={8} className="py-12 text-center text-slate-400">Memuat data dari API Laravel...</td></tr>
-                ) : filtered.length === 0 ? (
-                  <tr><td colSpan={8} className="py-12 text-center text-slate-400">Tidak ada data yang tersedia.</td></tr>
-                ) : (
-                  filtered.map((r, idx) => {
-                    const status = inferStatus(r);
-                    return (
-                      <tr key={r.id} className="transition-colors hover:bg-slate-50/50">
-                        <td className="px-6 py-4">{idx + 1}</td>
-                        <td className="px-6 py-4 font-semibold text-blue-600">{r.no_rfc || `RFC-00${r.id}`}</td>
-                        <td className="px-6 py-4 whitespace-nowrap">{fmtDate(r.tanggal_permohonan)}</td>
-                        <td className="px-6 py-4 font-medium text-slate-800">{r.pemohon}</td>
-                        <td className="px-6 py-4">{r.nama_perangkat_daerah || r.unit_kerja || '-'}</td>
-                        <td className="px-6 py-4 text-slate-500">{r.email_dinas || '-'}</td>
-                        <td className="px-6 py-4 text-center">
-{status === 'Menunggu' && (
-  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-yellow-100 border border-yellow-200 text-yellow-600 text-[11px] font-bold">
-    <span className="w-1.5 h-1.5 rounded-full bg-yellow-600"></span>
-    Menunggu
-  </span>
-)}
+              ) : (
+                filtered.map((r, idx) => {
+                  const status = inferStatus(r);
+                  const badge = STATUS_BADGE[status];
+                  const isRowLoading = loadingDetailId === r.id;
 
-{status === 'Disetujui' && (
-  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-green-100 border border-green-200 text-green-600 text-[11px] font-bold">
-    <span className="w-1.5 h-1.5 rounded-full bg-green-600"></span>
-    Disetujui
-  </span>
-)}
-
-{status === 'Pengerjaan' && (
-  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-purple-100 border border-purple-200 text-purple-600 text-[11px] font-bold">
-    <span className="w-1.5 h-1.5 rounded-full bg-purple-600"></span>
-    Pengerjaan
-  </span>
-)}
-
-{status === 'Selesai' && (
-  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cyan-100 border border-cyan-200 text-cyan-600 text-[11px] font-bold">
-    <span className="w-1.5 h-1.5 rounded-full bg-cyan-600"></span>
-    Selesai
-  </span>
-)}
-
-{status === 'Ditolak' && (
-  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-100 border border-red-200 text-red-600 text-[11px] font-bold">
-    <span className="w-1.5 h-1.5 rounded-full bg-red-600"></span>
-    Ditolak
-  </span>
-)}
-                        </td>
-                        <td className="px-6 py-4 text-center">
-                          {/* FIX: Panggil handleOpenDetail yang fetch data lengkap dari BE */}
-                          <button
-                            onClick={() => handleOpenDetail(r)}
-                            disabled={detailLoading}
-                            className="p-1.5 text-slate-400 hover:text-[#113289] hover:bg-blue-50 rounded-lg transition disabled:opacity-50"
-                          >
-                            {detailLoading ? (
-                              <svg className="w-5 h-5 animate-spin" viewBox="0 0 24 24" fill="none">
-                                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
-                                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/>
-                              </svg>
-                            ) : (
-                              <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path strokeLinecap="round" strokeLinejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
-                            )}
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
+                  return (
+                    <tr
+                      key={r.id}
+                      className="hover:bg-[#F8FAFC] transition-colors"
+                    >
+                      <td className="px-4 py-3 text-center font-semibold text-[#64748B] tabular-nums">
+                        {idx + 1}
+                      </td>
+                      <td className="px-4 py-3 font-extrabold text-[#0E2454] whitespace-nowrap tabular-nums">
+                        {r.no_rfc || `RFC-00${r.id}`}
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap text-[#526077] tabular-nums">
+                        {fmtDate(r.tanggal_permohonan)}
+                      </td>
+                      <td className="px-4 py-3 min-w-[160px]">
+                        <p className="font-bold text-[#0F172A] leading-snug">
+                          {r.pemohon}
+                        </p>
+                        {r.email_dinas && (
+                          <p className="text-[11px] text-[#64748B] truncate max-w-[200px]">
+                            {r.email_dinas}
+                          </p>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 max-w-[220px]">
+                        <span className="line-clamp-2 leading-snug">
+                          {r.nama_perangkat_daerah || r.unit_kerja || "-"}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3">
+                        <span
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[11px] font-bold whitespace-nowrap ${badge.cls}`}
+                        >
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full ${badge.dot}`}
+                          />
+                          <span>{status}</span>
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenDetail(r)}
+                          disabled={loadingDetailId !== null}
+                          className="h-8 px-3 rounded-lg bg-[#EEF3FA] hover:bg-[#DCE4F0] border border-[#CBD5E1] text-[#0E2454] text-[11.5px] font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                          <Eye size={13} aria-hidden="true" />
+                          <span>{isRowLoading ? "..." : "Detail"}</span>
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
         </div>
-
-      </div>
+      </SurfaceCard>
     </div>
   );
 }

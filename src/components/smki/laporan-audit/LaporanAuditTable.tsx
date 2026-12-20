@@ -1,5 +1,6 @@
 "use client";
 
+import { TableRowsSkeleton } from "@/components/ui/Skeleton";
 import {
   Search,
   Eye,
@@ -173,14 +174,7 @@ export function LaporanAuditTable({
           </thead>
           <tbody className="divide-y divide-slate-100 text-xs">
             {isLoading && (
-              <tr>
-                <td colSpan={8} className="py-12 text-center text-slate-400">
-                  <div className="flex flex-col items-center justify-center gap-2">
-                    <RefreshCw className="w-6 h-6 animate-spin text-emerald-600" />
-                    <span>Memuat data laporan audit...</span>
-                  </div>
-                </td>
-              </tr>
+              <TableRowsSkeleton columns={8} rows={5} />
             )}
             {!isLoading && items.length === 0 && (
               <tr>

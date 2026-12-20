@@ -1,5 +1,6 @@
 "use client";
 
+import { TableRowsSkeleton } from "@/components/ui/Skeleton";
 import React from "react";
 import { AlertCircle, ChevronLeft, ChevronRight, Eye, FileDown, Loader2, Pencil, Trash2 } from "lucide-react";
 
@@ -47,7 +48,7 @@ export function EvaluasiKepatuhanTable({
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={8} className="px-4 py-12 text-center text-slate-400"><Loader2 size={22} className="animate-spin mx-auto mb-2" />Memuat data evaluasi...</td></tr>
+              <TableRowsSkeleton columns={8} rows={5} />
             ) : items.length === 0 ? (
               <tr><td colSpan={8} className="px-4 py-12 text-center text-slate-400"><AlertCircle size={22} className="mx-auto mb-2" />{search || status ? "Data tidak ditemukan." : "Belum ada data evaluasi kepatuhan yang tersedia."}</td></tr>
             ) : (
